@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html><head><script src="https://d3js.org/d3.v7.min.js"></script>
+<script src="https://unpkg.com/topojson-client@3"></script></head>
+<body><script>
+async function test() {
+    let topo = await fetch('https://unpkg.com/us-atlas@3.0.0/states-10m.json').then(r=>r.json());
+    let geo = topojson.feature(topo, topo.objects.states);
+    let nd = geo.features.find(f => f.properties.name === "North Dakota");
+    
+    let proj = d3.geoIdentity().fitExtent([[5,5], [135,135]], nd);
+    let path = d3.geoPath().projection(proj);
+    let b = path.bounds(nd);
+    console.log("states-10m + geoIdentity bounds:", b);
+    console.log("Width:", b[1][0]-b[0][0], "Height:", b[1][1]-b[0][1]);
+
+    let topo2 = await fetch('https://unpkg.com/us-atlas@3.0.0/states-albers-10m.json').then(r=>r.json());
+    let geo2 = topojson.feature(topo2, topo2.objects.states);
+    let nd2 = geo2.features.find(f => f.properties.name === "North Dakota");
+    
+    let proj2 = d3.geoIdentity().fitExtent([[5,5], [135,135]], nd2);
+    let path2 = d3.geoPath().projection(proj2);
+    let b2 = path2.bounds(nd2);
+    console.log("states-albers-10m + geoIdentity bounds:", b2);
+    console.log("Width:", b2[1][0]-b2[0][0], "Height:", b2[1][1]-b2[0][1]);
+}
+test();
+</script></body></html>

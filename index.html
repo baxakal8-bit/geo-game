@@ -1,0 +1,3719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>State Capital Guess</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#2563eb">
+  <meta name="referrer" content="no-referrer">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon.png">
+
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <script src="https://unpkg.com/topojson-client@3"></script>
+  <style>
+:root {
+  --bg: #0f172a;
+  --card: #ffffff;
+  --accent: #2563eb;
+  --accent-soft: rgba(37, 99, 235, .08);
+  --text: #0f172a;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: radial-gradient(circle at top, #1f2937 0%, #0f172a 50%, #020617 100%);
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  padding: 32px 16px 48px;
+  color: var(--text);
+}
+
+.game {
+  width: min(850px, 100%);
+  background: var(--card);
+  border: 1px solid rgba(255, 255, 255, .06);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, .15);
+  border-radius: 16px;
+  padding: 20px 22px 26px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Default Order */
+header { order: 1; }
+.sil-wrapper { order: 2; margin: 10px 0 10px; }
+#capMask { order: 3; }
+.autocomplete-wrapper { order: 4; }
+.guess-btn { order: 5; margin-top: 8px; }
+.secondary-actions { order: 6; margin-top: 8px; }
+.photo-panel { order: 7; margin-top: 12px; }
+#guesses { order: 8; }
+.debug-panel { order: 9; }
+.version { order: 10; }
+
+
+/* Swapped Order for Landmarks */
+.game.landmarks-mode .photo-panel { order: 2; margin-bottom: 12px; margin-top: 0; }
+.game.landmarks-mode .sil-wrapper { order: 7; margin-top: 12px; margin-bottom: 0; }
+
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  position: relative;
+  width: 100%;
+  height: 32px;
+}
+
+#guessCount {
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 32px;
+  margin: 0;
+}
+
+#datasetSelect {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 10;
+}
+
+.settings-btn {
+  background: none;
+  border: 1px solid rgba(148, 163, 184, .3);
+  border-radius: 8px;
+  font-size: 18px;
+  cursor: pointer;
+  color: #64748b;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: all 0.2s;
+}
+.settings-btn:hover {
+  background: rgba(148, 163, 184, .1);
+  transform: rotate(30deg);
+}
+.settings-btn.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Orientation Lock */
+#orientationLock {
+  display: none;
+  position: fixed;
+  top: 0; left: 0; width: 100%; height: 100%;
+  background: #0f172a;
+  z-index: 99999;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: white;
+  padding: 20px;
+}
+
+.rotate-icon {
+  font-size: 50px;
+  margin-bottom: 20px;
+  animation: rotatePhone 2s infinite ease-in-out;
+}
+
+@keyframes rotatePhone {
+  0% { transform: rotate(0deg); }
+  50% { transform: rotate(-90deg); }
+  100% { transform: rotate(0deg); }
+}
+
+@media (max-width: 950px) and (orientation: landscape) {
+  #orientationLock { display: flex; }
+  body { overflow: hidden; }
+}
+
+.settings-panel {
+  display: none;
+  background: white;
+  border: 1px solid rgba(15, 23, 42, .08);
+  border-radius: 12px;
+  box-shadow: 0 8px 30px rgba(15, 23, 42, .12);
+  padding: 12px 14px;
+  position: absolute;
+  top: 40px;
+  right: 0;
+  z-index: 100;
+  min-width: 170px;
+  animation: settingsSlide 0.15s ease-out;
+}
+.settings-panel.open {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+@keyframes settingsSlide {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.settings-panel-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 2px;
+}
+
+.badge {
+  background: var(--accent-soft);
+  color: var(--accent);
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.sil-wrapper {
+  display: flex;
+  justify-content: center;
+}
+
+.sil {
+  width: 140px;
+  height: 140px;
+  background-color: #e2e8f0;
+  border-radius: 14px;
+  border: 1px solid rgba(15, 23, 42, .04);
+}
+
+#capMask {
+  text-align: center;
+  font-weight: 600;
+  margin-bottom: 14px;
+  letter-spacing: 3px;
+  font-size: 14px;
+  color: #1f2937;
+}
+
+input {
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 10px;
+  border: 1px solid #d1d5db;
+  font-size: 16px;
+  outline: none;
+  transition: .15s;
+  height: 48px;
+}
+
+input:focus {
+  border: 1px solid rgba(37, 99, 235, .8);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, .12);
+}
+
+/* Custom Autocomplete Styling */
+.autocomplete-wrapper {
+  position: relative;
+  width: 100%;
+}
+
+.autocomplete-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  width: 100%;
+  background: white;
+  border: 1px solid rgba(15, 23, 42, .12);
+  border-radius: 12px;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, .15);
+  max-height: 280px;
+  overflow-y: auto;
+  z-index: 1000;
+  display: none;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.autocomplete-dropdown::-webkit-scrollbar {
+  width: 6px;
+}
+
+.autocomplete-dropdown::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 10px;
+}
+
+.autocomplete-dropdown.active {
+  display: block;
+  animation: slideDropDown 0.2s cubic-bezier(0, 0, 0.2, 1);
+}
+
+@keyframes slideDropDown {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.autocomplete-item {
+  padding: 12px 18px;
+  cursor: pointer;
+  font-size: 15px;
+  color: #334155;
+  transition: all 0.1s;
+  font-weight: 500;
+}
+
+.autocomplete-item:hover, .autocomplete-item.selected {
+  background: var(--accent-soft);
+  color: var(--accent);
+  padding-left: 22px;
+}
+
+.autocomplete-item:not(:last-child) {
+  border-bottom: 1px solid #f1f5f9;
+}
+
+button.guess-btn {
+  width: 100%;
+  padding: 0;
+  height: 48px;
+  border: none;
+  border-radius: 10px;
+  background: var(--accent);
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.secondary-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.give-up-btn {
+  flex: 1;
+  height: 40px;
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
+  background: white;
+  color: #64748b;
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 14px;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.give-up-btn:hover:not(:disabled) {
+  background: #fef2f2;
+  color: #ef4444;
+  border-color: #fecaca;
+}
+.give-up-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.install-banner {
+  display: flex;
+  background: linear-gradient(135deg, #2563eb, #7c3aed);
+  color: white;
+  padding: 12px 16px;
+  border-radius: 12px;
+  margin-bottom: 16px;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: 0 4px 16px rgba(37, 99, 235, 0.3);
+  order: 0;
+  gap: 12px;
+}
+
+.install-banner.hidden {
+  display: none;
+}
+
+.install-banner span {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.install-btn {
+  background: white;
+  color: #2563eb;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+  transition: transform 0.1s;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.install-btn:active {
+  transform: scale(0.95);
+}
+
+.install-dismiss {
+  background: none;
+  border: none;
+  color: rgba(255,255,255,0.7);
+  font-size: 18px;
+  cursor: pointer;
+  padding: 0 4px;
+  flex-shrink: 0;
+}
+
+.game {
+  width: min(850px, 100%);
+  background: var(--card);
+  border: 1px solid rgba(255, 255, 255, .06);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, .15);
+  border-radius: 16px;
+  padding: 20px 22px 26px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Default Order */
+header { order: 1; }
+.sil-wrapper { order: 2; margin: 10px 0 10px; }
+#capMask { order: 3; }
+.autocomplete-wrapper { order: 4; }
+.guess-btn { order: 5; margin-top: 8px; }
+.secondary-actions { order: 6; margin-top: 8px; }
+.photo-panel { order: 7; margin-top: 12px; }
+#guesses { order: 8; }
+.debug-panel { order: 9; }
+.version { order: 10; }
+
+/* Swapped Order for Landmarks */
+.game.landmarks-mode .photo-panel { order: 2; margin-bottom: 12px; margin-top: 0; }
+.game.landmarks-mode .sil-wrapper { order: 7; margin-top: 12px; margin-bottom: 0; }
+
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0 0 8px 0;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+#guessCount {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.badge {
+  background: var(--accent-soft);
+  color: var(--accent);
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  text-align: center;
+  text-align-last: center;
+}
+
+.sil-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.sil {
+  width: 140px;
+  height: 140px;
+  background-color: #e2e8f0;
+  border-radius: 14px;
+  border: 1px solid rgba(15, 23, 42, .04);
+}
+
+.context-label {
+  text-align: center;
+  font-weight: 600;
+  color: #2563eb;
+  font-size: 15px;
+  margin: 0 0 8px 0; /* Strict margin reset */
+  padding: 0;
+  height: 20px;
+  line-height: 20px;
+  display: block; /* Ensure it's always block */
+}
+
+#capMask {
+  text-align: center;
+  font-weight: 600;
+  margin-bottom: 14px;
+  letter-spacing: 3px;
+  font-size: 14px;
+  color: #1f2937;
+}
+
+/* Style for the interactive mode dropdown */
+#datasetSelect {
+  padding-right: 24px !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%234b5563' stroke-width='2'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 14px;
+}
+
+input {
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 10px;
+  border: 1px solid #d1d5db;
+  font-size: 16px;
+  outline: none;
+  transition: .15s;
+  height: 48px;
+}
+
+input:focus {
+  border: 1px solid rgba(37, 99, 235, .8);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, .12);
+}
+
+/* Custom Autocomplete Styling */
+.autocomplete-wrapper {
+  position: relative;
+  width: 100%;
+}
+
+.autocomplete-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  width: 100%;
+  background: white;
+  border: 1px solid rgba(15, 23, 42, .12);
+  border-radius: 12px;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, .15);
+  max-height: 280px;
+  overflow-y: auto;
+  z-index: 1000;
+  display: none;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.autocomplete-dropdown::-webkit-scrollbar {
+  width: 6px;
+}
+
+.autocomplete-dropdown::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 10px;
+}
+
+.autocomplete-dropdown.active {
+  display: block;
+  animation: slideDropDown 0.2s cubic-bezier(0, 0, 0.2, 1);
+}
+
+@keyframes slideDropDown {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.autocomplete-item {
+  padding: 12px 18px;
+  cursor: pointer;
+  font-size: 15px;
+  color: #334155;
+  transition: all 0.1s;
+  font-weight: 500;
+}
+
+.autocomplete-item:hover, .autocomplete-item.selected {
+  background: var(--accent-soft);
+  color: var(--accent);
+  padding-left: 22px;
+}
+
+.autocomplete-item:not(:last-child) {
+  border-bottom: 1px solid #f1f5f9;
+}
+
+button.guess-btn {
+  width: 100%;
+  padding: 0;
+  height: 48px;
+  border: none;
+  border-radius: 10px;
+  background: var(--accent);
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.secondary-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.give-up-btn {
+  flex: 1;
+  height: 40px;
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
+  background: white;
+  color: #64748b;
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 14px;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.give-up-btn:hover:not(:disabled) {
+  background: #fef2f2;
+  color: #ef4444;
+  border-color: #fecaca;
+}
+
+.give-up-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.install-banner {
+  display: flex;
+  background: linear-gradient(135deg, #2563eb, #7c3aed);
+  color: white;
+  padding: 12px 16px;
+  border-radius: 12px;
+  margin-bottom: 16px;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: 0 4px 16px rgba(37, 99, 235, 0.3);
+  order: 0;
+  gap: 12px;
+}
+
+.install-banner.hidden {
+  display: none;
+}
+
+.install-banner span {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.install-btn {
+  background: white;
+  color: #2563eb;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+  transition: transform 0.1s;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.install-btn:active {
+  transform: scale(0.95);
+}
+
+.install-dismiss {
+  background: none;
+  border: none;
+  color: rgba(255,255,255,0.7);
+  font-size: 18px;
+  cursor: pointer;
+  padding: 0 4px;
+  flex-shrink: 0;
+}
+
+
+.photo-panel {
+  background: #020617; /* Dark background for letterboxing */
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  padding: 8px;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+  position: relative;
+  overflow: hidden;
+}
+
+.photo-panel::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 0; width: 100%; height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.05), transparent);
+  transform: translateX(-100%);
+  animation: shimmer 1.5s infinite;
+  display: none;
+}
+
+.photo-panel.loading::before {
+  display: block;
+}
+
+@keyframes shimmer {
+  100% { transform: translateX(100%); }
+}
+
+.photo-panel.active {
+  display: flex;
+}
+
+.landmark-photo {
+  width: 100%;
+  max-width: 400px;
+  height: 200px;
+  background: #0f172a; /* Dark placeholder while loading */
+  object-fit: contain; /* Don't crop tall landmarks */
+  border-radius: 12px;
+  transition: opacity 0.4s ease-in-out;
+  opacity: 0;
+  position: relative;
+  z-index: 1;
+}
+
+.photo-label {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #94a3b8;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+
+
+
+#guesses {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.guess-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  background: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, .3);
+  border-radius: 12px;
+  padding: 12px 10px;
+  min-height: auto;
+}
+
+.guess-row.correct {
+  background: #f0fdf4;
+  border: 1px solid rgba(34, 197, 94, .3);
+}
+
+.guess-row.incorrect {
+  background: #fef2f2;
+  border: 1px solid rgba(239, 68, 68, .3);
+}
+
+.status-icon {
+  font-size: 20px;
+  font-weight: 700;
+  flex-shrink: 0;
+  width: 24px;
+  text-align: center;
+}
+
+.guess-row.correct .status-icon {
+  color: #22c55e;
+}
+
+.guess-row.incorrect .status-icon {
+  color: #ef4444;
+}
+
+.state-label {
+  flex: none; /* Don't grow */
+  width: auto;
+  font-size: 15px;
+  color: #475569;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.tiles {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  flex: none; /* Take only needed space */
+}
+
+.tile {
+  min-width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  border-radius: 6px;
+  background: #e2e8f0;
+  color: #0f172a;
+  font-size: 16px;
+  padding: 0 2px;
+  text-transform: uppercase;
+  transform-origin: center;
+  backface-visibility: hidden;
+}
+
+.tile.space-tile {
+  min-width: 10px;
+  background: transparent;
+}
+
+.green {
+  background: #6aaa64;
+  color: #fff;
+}
+
+.yellow {
+  background: #c9b458;
+  color: #fff;
+}
+
+.flip {
+  animation: flipTile 0.5s ease forwards;
+}
+
+@keyframes flipTile {
+  0% {
+    transform: rotateX(0);
+  }
+
+  50% {
+    transform: rotateX(90deg);
+  }
+
+  100% {
+    transform: rotateX(0);
+  }
+}
+
+.len-hint {
+  margin-left: auto;
+  background: white;
+  border: 1px solid rgba(148, 163, 184, .5);
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-size: 11px;
+  text-align: center;
+  width: 90px;
+  flex-shrink: 0;
+  line-height: 1.1;
+}
+
+@keyframes pulse {
+  0% { r: 3; opacity: 1; }
+  100% { r: 8; opacity: 0; }
+}
+
+.marker-pulse {
+  fill: #2563eb;
+  pointer-events: none;
+  animation: pulse 1.5s infinite;
+}
+
+.marker {
+  fill: #2563eb;
+  stroke: white;
+  stroke-width: 1.5;
+}
+
+.len-hint-title {
+  text-transform: uppercase;
+  color: #94a3b8;
+  font-size: 9px;
+  margin-bottom: 2px;
+  letter-spacing: .05em;
+}
+
+.done {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.version {
+  text-align: center;
+  font-size: 11px;
+  color: #94a3b8;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(148, 163, 184, .15);
+}
+
+/* Debug Panel */
+.debug-panel {
+  display: none;
+  margin-top: 20px;
+  padding-top: 15px;
+  border-top: 2px dashed #e2e8f0;
+}
+
+.debug-panel.active {
+  display: block;
+}
+
+.debug-panel h4 {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.debug-row {
+  display: flex;
+  gap: 8px;
+}
+
+.debug-input {
+  flex: 1;
+  height: 36px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.debug-btn {
+  padding: 0 16px;
+  height: 36px;
+  background: #64748b;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (max-width: 560px) {
+  body {
+    padding: 16px 12px 32px;
+  }
+
+  .game {
+    padding: 16px 16px 20px;
+  }
+
+  .guess-row {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .state-label {
+    width: 100%;
+    text-align: left;
+    margin-bottom: 4px;
+  }
+
+  .len-hint {
+    margin-left: 0;
+    width: 100%;
+    margin-top: 6px;
+  }
+
+  .tiles {
+    gap: 2px;
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .tile {
+    min-width: 24px;
+    height: 24px;
+    font-size: 12px;
+    padding: 0 2px;
+  }
+}
+
+/* Hide Name Mode */
+.game.hide-name #contextLabel { display: none; }
+
+/* Hide Answer Mode */
+.game.hide-answer #capMask { display: none; }
+.game.hide-answer .len-hint { display: none; }
+
+/* Flag Mode */
+.game.flag-mode #mapCanvas { display: none; }
+.game.flag-mode #flagImg { display: block; }
+.game.flag-mode.done #mapCanvas { display: block; }
+#flagImg {
+  display: none;
+  width: 140px;
+  height: 105px;
+  object-fit: contain;
+  border-radius: 10px;
+  border: 1px solid rgba(15, 23, 42, .08);
+  box-shadow: 0 2px 8px rgba(0,0,0,.08);
+  background: #f1f5f9;
+}
+
+.flag-toggle {
+  background: none;
+  border: 1px solid rgba(148, 163, 184, .4);
+  color: #64748b;
+  border-radius: 999px;
+  padding: 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+  min-width: 125px;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.flag-toggle.active {
+  background: #2563eb;
+  color: white;
+  border-color: #2563eb;
+}
+
+.suggestion-toggle {
+  background: none;
+  border: 1px solid rgba(148, 163, 184, .4);
+  color: #64748b;
+  border-radius: 999px;
+  padding: 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+  min-width: 125px;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.suggestion-toggle.off {
+  background: #64748b;
+  color: white;
+  border-color: #64748b;
+}
+
+.toggle-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.settings-divider {
+  height: 1px;
+  background: rgba(148, 163, 184, .2);
+  margin: 4px 0;
+}
+
+.reset-memory-btn {
+  background: none;
+  border: 1px solid rgba(239, 68, 68, .3);
+  color: #ef4444;
+  border-radius: 999px;
+  padding: 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+  min-width: 125px;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+.reset-memory-btn:hover {
+  background: #ef4444;
+  color: white;
+  border-color: #ef4444;
+}
+.fast-mode-toggle {
+  background: none;
+  border: 1px solid rgba(148, 163, 184, .4);
+  color: #64748b;
+  border-radius: 999px;
+  padding: 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+  min-width: 125px;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.fast-mode-toggle.on {
+  background: #16a34a;
+  color: white;
+  border-color: #16a34a;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  position: relative;
+}
+
+.header-stats {
+  display: flex;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #64748b;
+  background: #f1f5f9;
+  padding: 4px 10px;
+  border-radius: 89px;
+  border: 1px solid #e2e8f0;
+}
+
+.header-stats span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+#streakDisplay { color: #ea580c; }
+#winRateDisplay { color: #2563eb; }
+
+/* Custom Modal Stylings */
+.modal-backdrop {
+  position: fixed;
+  top: 0; left: 0; width: 100%; height: 100%;
+  background: rgba(15, 23, 42, 0.4);
+  backdrop-filter: blur(4px);
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: fadeIn 0.2s ease-out;
+}
+
+.modal-box {
+  background: white;
+  width: 90%;
+  max-width: 400px;
+  padding: 24px;
+  border-radius: 20px;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  text-align: center;
+  animation: modalScale 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes modalScale { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+.modal-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 8px;
+}
+
+.modal-text {
+  font-size: 14px;
+  color: #64748b;
+  line-height: 1.5;
+  margin-bottom: 24px;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+
+.modal-btn {
+  padding: 10px 20px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  flex: 1;
+}
+
+.modal-btn-secondary {
+  background: #f1f5f9;
+  color: #64748b;
+  border: none;
+}
+
+.modal-btn-secondary:hover { background: #e2e8f0; color: #475569; }
+
+.modal-btn-danger {
+  background: #ef4444;
+  color: white;
+  border: none;
+  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.2);
+}
+
+.modal-btn-danger:hover {
+  background: #dc2626;
+  transform: translateY(-1px);
+}
+
+.context-label {
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: #2563eb;
+  margin-bottom: 6px;
+  letter-spacing: 0.03em;
+}
+
+.hint-toggle {
+  background: none;
+  border: 1px solid rgba(148, 163, 184, .4);
+  color: #64748b;
+  border-radius: 999px;
+  padding: 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+  min-width: 125px;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.hint-toggle.off {
+  background: #ef4444;
+  color: white;
+  border-color: #ef4444;
+}
+
+/* ========== Challenge Mode ========== */
+.challenge-btn {
+  flex: 1;
+  height: 40px;
+  border: 1px solid #7c3aed;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #7c3aed 0%, #a855f7 100%);
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 14px;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.challenge-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(124, 58, 237, 0.3);
+}
+
+.challenge-bar {
+  display: none;
+  height: 6px;
+  background: #e2e8f0;
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+.challenge-bar.active {
+  display: block;
+}
+.challenge-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #7c3aed, #a855f7);
+  border-radius: 999px;
+  transition: width 0.4s ease;
+  width: 0%;
+}
+.challenge-round-label {
+  display: none;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: #7c3aed;
+  margin-bottom: 4px;
+  letter-spacing: 0.05em;
+}
+.challenge-round-label.active {
+  display: block;
+}
+
+/* Challenge Setup Modal */
+.challenge-setup {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  background: rgba(15, 23, 42, 0.6);
+  backdrop-filter: blur(4px);
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.challenge-setup-box {
+  background: white;
+  border-radius: 16px;
+  padding: 28px 24px;
+  width: min(380px, 90vw);
+  box-shadow: 0 20px 60px rgba(0,0,0,.3);
+  text-align: center;
+}
+.challenge-setup-box h2 {
+  margin: 0 0 4px;
+  font-size: 20px;
+  color: #0f172a;
+}
+.challenge-setup-box .subtitle {
+  color: #64748b;
+  font-size: 13px;
+  margin-bottom: 20px;
+}
+.challenge-setup-box label {
+  display: block;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+  margin-bottom: 4px;
+  margin-top: 12px;
+}
+.challenge-setup-box input,
+.challenge-setup-box select {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
+  font-size: 15px;
+  outline: none;
+  transition: 0.15s;
+  box-sizing: border-box;
+}
+.challenge-setup-box input:focus,
+.challenge-setup-box select:focus {
+  border-color: #7c3aed;
+  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.12);
+}
+.challenge-setup-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+}
+.challenge-setup-actions button {
+  flex: 1;
+  padding: 12px;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 15px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.challenge-start-btn {
+  background: linear-gradient(135deg, #7c3aed, #a855f7);
+  color: white;
+  border: none;
+  box-shadow: 0 4px 12px rgba(124, 58, 237, 0.25);
+}
+.challenge-start-btn:hover {
+  transform: translateY(-1px);
+}
+.challenge-cancel-btn {
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #e2e8f0;
+}
+
+/* Challenge Results Overlay */
+.challenge-results {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  background: rgba(15, 23, 42, 0.7);
+  backdrop-filter: blur(6px);
+  z-index: 10001;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.challenge-results-box {
+  background: white;
+  border-radius: 18px;
+  padding: 24px 20px;
+  width: min(440px, 95vw);
+  max-height: 85vh;
+  overflow-y: auto;
+  box-shadow: 0 25px 60px rgba(0,0,0,.35);
+  text-align: center;
+}
+.challenge-results-box h2 {
+  margin: 0 0 2px;
+  font-size: 22px;
+}
+.challenge-results-box .cr-sub {
+  color: #64748b;
+  font-size: 13px;
+  margin-bottom: 16px;
+}
+.cr-scoreboard {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+  margin-bottom: 18px;
+}
+.cr-player {
+  text-align: center;
+}
+.cr-player-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #475569;
+  margin-bottom: 4px;
+}
+.cr-player-score {
+  font-size: 36px;
+  font-weight: 800;
+}
+.cr-player-score.winner {
+  color: #7c3aed;
+}
+.cr-player-score.loser {
+  color: #94a3b8;
+}
+.cr-vs {
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+.cr-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  margin-bottom: 16px;
+}
+.cr-table th {
+  font-size: 11px;
+  color: #94a3b8;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 6px 4px;
+  border-bottom: 2px solid #e2e8f0;
+}
+.cr-table td {
+  padding: 8px 4px;
+  border-bottom: 1px solid #f1f5f9;
+  color: #334155;
+}
+.cr-table tr.round-win td:first-child {
+  color: #16a34a;
+  font-weight: 600;
+}
+.cr-table tr.round-loss td:first-child {
+  color: #ef4444;
+  font-weight: 600;
+}
+.cr-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+.cr-actions button {
+  padding: 10px 20px;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.cr-share-btn {
+  background: linear-gradient(135deg, #7c3aed, #a855f7);
+  color: white;
+  border: none;
+}
+.cr-share-btn:hover { transform: translateY(-1px); }
+.cr-done-btn {
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #e2e8f0;
+}
+  </style>
+</head>
+
+<body>
+  <div class="game" id="game">
+    <div id="installBanner" class="install-banner">
+      <span id="installText">📲 Add Geo Game to your home screen!</span>
+      <button id="installBtn" class="install-btn">Install</button>
+      <button id="installDismiss" class="install-dismiss">&times;</button>
+    </div>
+    <div id="orientationLock">
+      <div class="rotate-icon">📱</div>
+      <h2 style="margin:0 0 10px">Please Rotate Your Device</h2>
+      <p style="color:#94a3b8; margin:0">This game is best played in Portrait (Vertical) mode.</p>
+    </div>
+    <header>
+      <div id="guessCount">0/5 guesses</div>
+      <select id="datasetSelect" class="badge" style="border:none; cursor:pointer; outline:none; appearance:none;">
+        <option value="usa">US Capitals</option>
+        <option value="world">World Countries</option>
+        <option value="worldCapitals">World Capitals</option>
+        <option value="europe">Europe Countries</option>
+        <option value="asia">Asia Countries</option>
+        <option value="africa">Africa Countries</option>
+        <option value="northAmerica">North America Countries</option>
+        <option value="southAmerica">South America Countries</option>
+        <option value="oceania">Oceania Countries</option>
+        <option value="landmarks">Landmarks</option>
+      </select>
+      <div class="header-actions">
+        <div id="headerStats" class="header-stats">
+          <span id="streakDisplay" title="Current Streak">🔥 0</span>
+          <span id="winRateDisplay" title="Win Rate">📈 0%</span>
+        </div>
+        <button id="settingsBtn" class="settings-btn" title="Settings">⚙️</button>
+        <div id="settingsPanel" class="settings-panel">
+          <div class="settings-panel-title">Settings</div>
+          <div class="toggle-stack">
+            <button id="nameToggle" class="hint-toggle">Name: ON</button>
+            <button id="answerToggle" class="hint-toggle">Answer: ON</button>
+            <button id="suggestionToggle" class="suggestion-toggle">Autosuggest: ON</button>
+            <button id="flagToggle" class="flag-toggle">🗺️ Map</button>
+            <button id="fastModeToggle" class="fast-mode-toggle">Fast Mode: OFF</button>
+          </div>
+          <div class="settings-divider"></div>
+          <button id="resetMemoryBtn" class="reset-memory-btn">🗑️ Reset Memory</button>
+        </div>
+      </div>
+    </header>
+    <div class="sil-wrapper">
+      <p id="contextLabel" class="context-label"></p>
+      <svg class="sil" id="mapCanvas"></svg>
+      <img id="flagImg" src="" alt="Flag">
+    </div>
+    <p id="capMask"></p>
+    <div class="autocomplete-wrapper">
+      <input id="guess" placeholder="Type a capital or state..." autocomplete="off">
+      <div id="autocompleteDropdown" class="autocomplete-dropdown"></div>
+    </div>
+    <button class="guess-btn">Guess</button>
+    <div class="secondary-actions">
+      <button id="giveUpBtn" class="give-up-btn">Give Up</button>
+      <button id="challengeBtn" class="challenge-btn">⚔️ Challenge</button>
+    </div>
+    <div id="challengeRoundLabel" class="challenge-round-label"></div>
+    <div id="challengeBar" class="challenge-bar"><div id="challengeBarFill" class="challenge-bar-fill"></div></div>
+    <div id="photoPanel" class="photo-panel">
+      <img id="landmarkImg" class="landmark-photo" src="" alt="Landmark Preview">
+    </div>
+    <div id="guesses"></div>
+    <div class="version">v17.4 (Geo App)</div>
+  </div>
+  <canvas id="confettiCanvas" style="position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;"></canvas>
+
+  <script>
+let sessionCooldown = [];
+
+// ========== Challenge Mode System ==========
+window.challengeMode = null; // null = normal mode, object = active challenge
+
+function mulberry32(seed) {
+    return function() {
+        seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+        let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+}
+
+function pickChallengeItems(items, seed, count) {
+    const rng = mulberry32(seed);
+    const shuffled = [...items];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    return shuffled.slice(0, Math.min(count, shuffled.length));
+}
+
+function calcRoundScore(won, guesses, timeMs) {
+    if (!won) return 0;
+    const guessPoints = [0, 100, 75, 50, 25, 10];
+    let score = guessPoints[Math.min(guesses, 5)] || 0;
+    if (guesses === 1 && timeMs < 3000) score += 50;
+    else if (guesses === 1 && timeMs < 5000) score += 30;
+    else if (guesses === 1 && timeMs < 10000) score += 10;
+    return score;
+}
+
+function showChallengeSetup() {
+    const currentMode = window.currentGame ? window.currentGame.dataset.id : 'usa';
+    const savedName = localStorage.getItem('geo-challenge-name') || '';
+
+    const backdrop = el("div", { className: "challenge-setup" });
+    const box = el("div", { className: "challenge-setup-box" },
+        el("h2", { textContent: "⚔️ Start a Challenge" }),
+        el("div", { className: "subtitle", textContent: "Play a set of rounds, then share the link for a friend to beat your score!" }),
+        el("label", { textContent: "Your Name" }),
+        el("input", { id: "challengeName", type: "text", placeholder: "Enter your name...", value: savedName, maxLength: 20 }),
+        el("label", { textContent: "Number of Rounds" }),
+        (() => {
+            const sel = el("select", { id: "challengeRounds" });
+            [5, 10, 15, 20, 25].forEach(n => {
+                const opt = el("option", { value: String(n), textContent: `${n} rounds` });
+                if (n === 10) opt.selected = true;
+                sel.appendChild(opt);
+            });
+            return sel;
+        })(),
+        el("div", { className: "challenge-setup-actions" },
+            el("button", {
+                className: "challenge-cancel-btn",
+                textContent: "Cancel",
+                onclick: () => document.body.removeChild(backdrop)
+            }),
+            el("button", {
+                className: "challenge-start-btn",
+                textContent: "Start ⚔️",
+                onclick: () => {
+                    const name = document.getElementById("challengeName").value.trim() || "Challenger";
+                    const rounds = parseInt(document.getElementById("challengeRounds").value) || 10;
+                    localStorage.setItem('geo-challenge-name', name);
+                    document.body.removeChild(backdrop);
+                    startChallenge(currentMode, name, rounds);
+                }
+            })
+        )
+    );
+    backdrop.appendChild(box);
+    document.body.appendChild(backdrop);
+    setTimeout(() => document.getElementById("challengeName").focus(), 100);
+}
+
+function startChallenge(datasetId, playerName, roundCount, opponentData = null) {
+    const seed = opponentData ? opponentData.s : Math.floor(Math.random() * 999999);
+    const ds = datasets[datasetId];
+    if (!ds) return;
+
+    const items = pickChallengeItems(ds.data, seed, roundCount);
+
+    window.challengeMode = {
+        seed,
+        datasetId,
+        playerName,
+        roundCount: items.length,
+        currentRound: 0,
+        items,
+        results: [],
+        opponent: opponentData // null if you're the challenger
+    };
+
+    // Show challenge UI
+    document.getElementById("challengeBar").classList.add("active");
+    document.getElementById("challengeRoundLabel").classList.add("active");
+    document.getElementById("challengeBtn").style.display = "none";
+    document.getElementById("datasetSelect").disabled = true;
+
+    advanceChallengeRound();
+}
+
+function advanceChallengeRound() {
+    const cm = window.challengeMode;
+    if (!cm) return;
+
+    if (cm.currentRound >= cm.roundCount) {
+        finishChallenge();
+        return;
+    }
+
+    // Update progress bar
+    const pct = (cm.currentRound / cm.roundCount) * 100;
+    document.getElementById("challengeBarFill").style.width = pct + "%";
+    document.getElementById("challengeRoundLabel").textContent = `CHALLENGE — Round ${cm.currentRound + 1}/${cm.roundCount}`;
+
+    // Force the next picked item
+    const item = cm.items[cm.currentRound];
+    const dsId = cm.datasetId;
+    
+    stopConfetti();
+    window.currentGame = new Game(dsId, item); // Pass forced item
+}
+
+function recordChallengeResult(won, guesses, timeMs) {
+    const cm = window.challengeMode;
+    if (!cm) return;
+    
+    cm.results.push([won ? 1 : 0, guesses, timeMs]);
+    cm.currentRound++;
+}
+
+function finishChallenge() {
+    const cm = window.challengeMode;
+    if (!cm) return;
+
+    // Hide challenge progress UI
+    document.getElementById("challengeBar").classList.remove("active");
+    document.getElementById("challengeRoundLabel").classList.remove("active");
+    document.getElementById("challengeBtn").style.display = "";
+    document.getElementById("datasetSelect").disabled = false;
+
+    showChallengeResults(cm);
+    window.challengeMode = null;
+}
+
+function generateChallengeUrl(cm) {
+    const payload = {
+        s: cm.seed,
+        d: cm.datasetId,
+        p: cm.playerName,
+        r: cm.results
+    };
+    const json = JSON.stringify(payload);
+    const b64 = btoa(unescape(encodeURIComponent(json)));
+    return window.location.origin + window.location.pathname + "?c=" + b64;
+}
+
+function parseChallengeUrl() {
+    const params = new URLSearchParams(window.location.search);
+    const c = params.get("c");
+    if (!c) return null;
+    try {
+        const json = decodeURIComponent(escape(atob(c)));
+        return JSON.parse(json);
+    } catch (e) {
+        console.error("Invalid challenge URL", e);
+        return null;
+    }
+}
+
+function showChallengeResults(cm) {
+    const myScore = cm.results.reduce((sum, r) => sum + calcRoundScore(r[0], r[1], r[2]), 0);
+    const hasOpponent = cm.opponent && cm.opponent.r;
+    const oppScore = hasOpponent ? cm.opponent.r.reduce((sum, r) => sum + calcRoundScore(r[0], r[1], r[2]), 0) : null;
+    const oppName = hasOpponent ? cm.opponent.p : null;
+
+    const iWon = hasOpponent && myScore > oppScore;
+    const theyWon = hasOpponent && oppScore > myScore;
+    const tie = hasOpponent && myScore === oppScore;
+
+    let title = "Challenge Complete!";
+    if (hasOpponent) {
+        if (iWon) title = "🏆 You Win!";
+        else if (theyWon) title = `😤 ${oppName} Wins!`;
+        else title = "🤝 It's a Tie!";
+    }
+
+    // Build round-by-round table
+    const headerRow = el("tr", {},
+        el("th", { textContent: "#" }),
+        el("th", { textContent: "State" }),
+        el("th", { textContent: cm.playerName }),
+        ...(hasOpponent ? [el("th", { textContent: oppName })] : [])
+    );
+
+    const ds = datasets[cm.datasetId];
+    const answerKey = ds ? (ds.answerKey || 'capital') : 'capital';
+
+    const rows = cm.results.map((r, i) => {
+        const myPts = calcRoundScore(r[0], r[1], r[2]);
+        const itemName = cm.items[i] ? cm.items[i][answerKey] : `Round ${i+1}`;
+        const myText = r[0] ? `${myPts}pts (${r[1]}g, ${(r[2]/1000).toFixed(1)}s)` : "✗ failed";
+        
+        let oppText = "";
+        if (hasOpponent && cm.opponent.r[i]) {
+            const oR = cm.opponent.r[i];
+            const oPts = calcRoundScore(oR[0], oR[1], oR[2]);
+            oppText = oR[0] ? `${oPts}pts (${oR[1]}g, ${(oR[2]/1000).toFixed(1)}s)` : "✗ failed";
+        }
+
+        const rowClass = r[0] ? "round-win" : "round-loss";
+        return el("tr", { className: rowClass },
+            el("td", { textContent: String(i + 1) }),
+            el("td", { textContent: itemName }),
+            el("td", { textContent: myText }),
+            ...(hasOpponent ? [el("td", { textContent: oppText })] : [])
+        );
+    });
+
+    const table = el("table", { className: "cr-table" },
+        el("thead", {}, headerRow),
+        el("tbody", {}, ...rows)
+    );
+
+    // Scoreboard
+    const scoreboard = el("div", { className: "cr-scoreboard" },
+        el("div", { className: "cr-player" },
+            el("div", { className: "cr-player-name", textContent: hasOpponent ? "You" : cm.playerName }),
+            el("div", { className: `cr-player-score ${!hasOpponent ? '' : (iWon || tie ? 'winner' : 'loser')}`, textContent: String(myScore) })
+        ),
+        ...(hasOpponent ? [
+            el("div", { className: "cr-vs", textContent: "vs" }),
+            el("div", { className: "cr-player" },
+                el("div", { className: "cr-player-name", textContent: oppName }),
+                el("div", { className: `cr-player-score ${theyWon || tie ? 'winner' : 'loser'}`, textContent: String(oppScore) })
+            )
+        ] : [])
+    );
+
+    // Actions
+    const actions = el("div", { className: "cr-actions" });
+    
+    if (!hasOpponent) {
+        // Challenger: show share button
+        const shareBtn = el("button", {
+            className: "cr-share-btn",
+            textContent: "📋 Copy Challenge Link",
+            onclick: () => {
+                const url = generateChallengeUrl(cm);
+                navigator.clipboard.writeText(url).then(() => {
+                    shareBtn.textContent = "✅ Copied!";
+                    setTimeout(() => { shareBtn.textContent = "📋 Copy Challenge Link"; }, 2000);
+                }).catch(() => {
+                    prompt("Copy this link:", url);
+                });
+            }
+        });
+        actions.appendChild(shareBtn);
+    }
+
+    const doneBtn = el("button", {
+        className: "cr-done-btn",
+        textContent: "Done",
+        onclick: () => {
+            document.body.removeChild(backdrop);
+            // Clean URL
+            window.history.replaceState({}, '', window.location.pathname);
+            stopConfetti();
+            window.currentGame = new Game(cm.datasetId);
+        }
+    });
+    actions.appendChild(doneBtn);
+
+    const backdrop = el("div", { className: "challenge-results" },
+        el("div", { className: "challenge-results-box" },
+            el("h2", { textContent: title }),
+            el("div", { className: "cr-sub", textContent: `${cm.roundCount} rounds · ${datasets[cm.datasetId]?.label || cm.datasetId}` }),
+            scoreboard,
+            table,
+            actions
+        )
+    );
+    document.body.appendChild(backdrop);
+}
+
+const usaCapitalsCoords = {
+  "Alabama": [32.3777, -86.3006], "Alaska": [58.3021, -134.4104], "Arizona": [33.4482, -112.0971], "Arkansas": [34.7467, -92.2892],
+  "California": [38.5766, -121.4936], "Colorado": [39.7392, -104.9850], "Connecticut": [41.7643, -72.6823], "Delaware": [39.1573, -75.5196],
+  "Florida": [30.4381, -84.2821], "Georgia": [33.7490, -84.3880], "Hawaii": [21.3073, -157.8573], "Idaho": [43.6178, -116.1998],
+  "Illinois": [39.7984, -89.6547], "Indiana": [39.7684, -86.1628], "Iowa": [41.5911, -93.6038], "Kansas": [39.0482, -95.6780],
+  "Kentucky": [38.1867, -84.8754], "Louisiana": [30.4570, -91.1874], "Maine": [44.3072, -69.7816], "Maryland": [38.9789, -76.4910],
+  "Massachusetts": [42.3588, -71.0640], "Michigan": [42.7336, -84.5556], "Minnesota": [44.9551, -93.1021], "Mississippi": [32.3038, -90.1820],
+  "Missouri": [38.5792, -92.1728], "Montana": [46.5858, -112.0183], "Nebraska": [40.8081, -96.6997], "Nevada": [39.1641, -119.7663],
+  "New Hampshire": [43.2069, -71.5383], "New Jersey": [40.2204, -74.7700], "New Mexico": [35.6824, -105.9396], "New York": [42.6525, -73.7575],
+  "North Carolina": [35.7804, -78.6391], "North Dakota": [46.8208, -100.7827], "Ohio": [39.9615, -82.9988], "Oklahoma": [35.4923, -97.5034],
+  "Oregon": [44.9387, -123.0301], "Pennsylvania": [40.2645, -76.8838], "Rhode Island": [41.8308, -71.4149], "South Carolina": [34.0004, -81.0332],
+  "South Dakota": [44.3671, -100.3462], "Tennessee": [36.1659, -86.7842], "Texas": [30.2747, -97.7403], "Utah": [40.7774, -111.8881],
+  "Vermont": [44.2625, -72.5805], "Virginia": [37.5388, -77.4336], "Washington": [47.0358, -122.9049], "West Virginia": [38.3364, -81.6120],
+  "Wisconsin": [43.0747, -89.3842], "Wyoming": [41.1403, -104.8203]
+};
+
+const worldCapitalsCoords = {
+"ad":[42.51,1.52], "ae":[24.46,54.36], "af":[34.53,69.17], "ag":[17.12,-61.85], "ai":[18.22,-63.06], "al":[41.33,19.82], "am":[40.18,44.51], "ao":[-8.84,13.23], "ar":[-34.61,-58.4], "as":[-14.28,-170.7], "at":[48.21,16.37], "au":[-35.28,149.13], "aw":[12.52,-70.03], "az":[40.38,49.89], "ba":[43.85,18.36], "bb":[13.1,-59.62], "bd":[23.71,90.41], "be":[50.85,4.35], "bf":[12.36,-1.54], "bg":[42.7,23.32], "bh":[26.22,50.58], "bi":[-3.38,29.36], "bj":[6.37,2.42], "bm":[32.29,-64.78], "bn":[4.94,114.95], "bo":[-16.5,-68.15], "bq":[12.15,-68.27], "br":[-15.78,-47.93], "bs":[25.06,-77.34], "bt":[27.47,89.64], "bw":[-24.65,25.91], "by":[53.9,27.57], "bz":[17.25,-88.77], "ca":[45.42,-75.7], "cd":[-4.33,15.31], "cf":[4.36,18.55], "cg":[-4.27,15.28], "ch":[46.95,7.45], "ci":[5.35,-4.03], "ck":[-21.23,-159.76], "cl":[-33.46,-70.65], "cm":[3.87,11.52], "cn":[39.91,116.4], "co":[4.61,-74.08], "cr":[9.93,-84.08], "cu":[23.12,-82.38], "cv":[14.92,-23.51], "cw":[12.11,-68.93], "cy":[35.16,33.37], "cz":[50.09,14.42], "de":[52.52,13.41], "dj":[11.59,43.14], "dk":[55.68,12.57], "dm":[15.3,-61.39], "do":[18.49,-69.9], "dz":[36.75,3.04], "ec":[-0.23,-78.53], "ee":[59.44,24.75], "eg":[30.04,31.24], "eh":[27.15,-13.2], "er":[15.33,38.93], "es":[40.42,-3.7], "et":[9.03,38.75], "fi":[60.17,24.94], "fj":[-18.14,178.44], "fk":[-51.7,-57.85], "fm":[6.92,158.16], "fo":[62.01,-6.77], "fr":[48.85,2.35], "ga":[0.39,9.45], "gb":[51.51,-0.13], "gd":[12.06,-61.75], "ge":[41.69,44.83], "gf":[4.93,-52.33], "gg":[49.46,-2.54], "gh":[5.56,-0.2], "gi":[36.14,-5.35], "gl":[64.18,-51.72], "gm":[13.45,-16.68], "gn":[9.57,-13.65], "gp":[16,-61.73], "gq":[3.75,8.78], "gr":[37.95,23.75], "gt":[14.61,-90.53], "gu":[13.48,144.75], "gw":[11.86,-15.6], "gy":[6.8,-58.16], "hk":[22.28,114.19], "hn":[14.08,-87.21], "hr":[45.81,15.98], "ht":[18.54,-72.33], "hu":[47.5,19.04], "id":[-6.21,106.84], "ie":[53.33,-6.25], "il":[31.77,35.22], "im":[54.15,-4.48], "in":[28.67,77.22], "iq":[33.34,44.4], "ir":[35.69,51.42], "is":[64.14,-21.9], "it":[41.89,12.48], "jm":[18,-76.79], "jo":[31.96,35.95], "jp":[35.69,139.69], "ke":[-1.28,36.82], "kg":[42.87,74.59], "kh":[11.56,104.92], "ki":[1.33,172.98], "km":[-11.7,43.26], "kn":[17.29,-62.73], "kr":[37.57,126.98], "kw":[29.37,47.98], "ky":[19.29,-81.37], "kz":[51.18,71.45], "la":[17.97,102.6], "lb":[33.9,35.48], "lc":[14.01,-60.99], "li":[47.14,9.52], "lk":[6.93,79.85], "lr":[6.3,-10.8], "ls":[-29.32,27.48], "lt":[54.69,25.28], "lu":[49.61,6.13], "lv":[56.95,24.11], "ly":[32.88,13.19], "ma":[34.01,-6.83], "mc":[43.73,7.42], "md":[47.01,28.86], "me":[42.44,19.26], "mg":[-18.91,47.54], "mh":[7.09,171.38], "mk":[42,21.43], "ml":[12.65,-8], "mm":[19.75,96.13], "mn":[47.91,106.88], "mo":[22.2,113.55], "mp":[15.21,145.75], "mq":[14.61,-61.07], "mr":[18.09,-15.98], "ms":[16.79,-62.21], "mt":[35.9,14.51], "mu":[-20.16,57.5], "mv":[4.17,73.51], "mw":[-13.97,33.79], "mx":[19.43,-99.14], "my":[3.14,101.69], "mz":[-25.97,32.59], "na":[-22.56,17.08], "nc":[-22.28,166.46], "ne":[13.51,2.11], "nf":[18,-76.79], "ng":[9.06,7.49], "ni":[12.13,-86.25], "nl":[52.37,4.89], "no":[59.91,10.75], "np":[27.7,85.32], "nr":[-0.53,166.91], "nu":[-19.06,-169.92], "nz":[-41.29,174.78], "om":[23.61,58.59], "pa":[9,-79.52], "pe":[-12.04,-77.03], "pf":[-17.53,-149.57], "pg":[-9.44,147.18], "ph":[14.6,120.98], "pk":[33.7,73.06], "pl":[52.23,21.01], "pm":[46.77,-56.18], "pr":[18.47,-66.11], "ps":[31.78,35.23], "pt":[38.72,-9.14], "pw":[7.34,134.48], "py":[-25.3,-57.64], "qa":[25.27,51.52], "re":[-20.88,55.45], "ro":[44.43,26.1], "rs":[44.82,20.46], "ru":[55.76,37.62], "rw":[-1.95,30.06], "sa":[24.69,46.71], "sb":[-9.43,159.95], "sc":[-4.62,55.45], "sd":[15.55,32.53], "se":[59.33,18.06], "sg":[1.29,103.85], "sh":[-15.94,-5.72], "si":[46.05,14.51], "sk":[48.15,17.11], "sl":[8.48,-13.23], "sm":[43.93,12.45], "sn":[14.69,-17.44], "so":[2.04,45.34], "sr":[5.87,-55.17], "ss":[4.85,31.58], "st":[0.34,6.73], "sv":[13.69,-89.19], "sx":[18.03,-63.05], "sy":[33.51,36.31], "sz":[-26.32,31.13], "tc":[21.46,-71.14], "td":[12.11,15.04], "tg":[6.14,1.21], "th":[13.72,100.53], "tj":[38.54,68.78], "tk":[-9.38,-171.25], "tl":[-8.56,125.57], "tm":[37.95,58.38], "tn":[36.82,10.17], "to":[-21.14,-175.2], "tr":[39.92,32.85], "tt":[10.67,-61.52], "tv":[-8.52,179.2], "tz":[-6.17,35.74], "ua":[50.45,30.52], "ug":[0.32,32.58], "us":[38.9,-77.04], "uy":[-34.83,-56.17], "uz":[41.26,69.22], "va":[41.9,12.45], "vc":[13.16,-61.22], "ve":[10.49,-66.88], "vg":[18.42,-64.62], "vi":[18.34,-64.93], "vn":[21.02,105.84], "vu":[-17.73,168.32], "ws":[-13.83,-171.77], "ye":[15.35,44.21], "yt":[-12.78,45.23], "za":[-33.93,18.42], "zm":[-15.41,28.28], "zw":[-17.83,31.05]
+};
+
+const usaData = [
+    { state: "Alabama", capital: "Montgomery" },
+    { state: "Alaska", capital: "Juneau" },
+    { state: "Arizona", capital: "Phoenix" },
+    { state: "Arkansas", capital: "Little Rock" },
+    { state: "California", capital: "Sacramento" },
+    { state: "Colorado", capital: "Denver" },
+    { state: "Connecticut", capital: "Hartford" },
+    { state: "Delaware", capital: "Dover" },
+    { state: "Florida", capital: "Tallahassee" },
+    { state: "Georgia", capital: "Atlanta" },
+    { state: "Hawaii", capital: "Honolulu" },
+    { state: "Idaho", capital: "Boise" },
+    { state: "Illinois", capital: "Springfield" },
+    { state: "Indiana", capital: "Indianapolis" },
+    { state: "Iowa", capital: "Des Moines" },
+    { state: "Kansas", capital: "Topeka" },
+    { state: "Kentucky", capital: "Frankfort" },
+    { state: "Louisiana", capital: "Baton Rouge" },
+    { state: "Maine", capital: "Augusta" },
+    { state: "Maryland", capital: "Annapolis" },
+    { state: "Massachusetts", capital: "Boston" },
+    { state: "Michigan", capital: "Lansing" },
+    { state: "Minnesota", capital: "Saint Paul" },
+    { state: "Mississippi", capital: "Jackson" },
+    { state: "Missouri", capital: "Jefferson City" },
+    { state: "Montana", capital: "Helena" },
+    { state: "Nebraska", capital: "Lincoln" },
+    { state: "Nevada", capital: "Carson City" },
+    { state: "New Hampshire", capital: "Concord" },
+    { state: "New Jersey", capital: "Trenton" },
+    { state: "New Mexico", capital: "Santa Fe" },
+    { state: "New York", capital: "Albany" },
+    { state: "North Carolina", capital: "Raleigh" },
+    { state: "North Dakota", capital: "Bismarck" },
+    { state: "Ohio", capital: "Columbus" },
+    { state: "Oklahoma", capital: "Oklahoma City" },
+    { state: "Oregon", capital: "Salem" },
+    { state: "Pennsylvania", capital: "Harrisburg" },
+    { state: "Rhode Island", capital: "Providence" },
+    { state: "South Carolina", capital: "Columbia" },
+    { state: "South Dakota", capital: "Pierre" },
+    { state: "Tennessee", capital: "Nashville" },
+    { state: "Texas", capital: "Austin" },
+    { state: "Utah", capital: "Salt Lake City" },
+    { state: "Vermont", capital: "Montpelier" },
+    { state: "Virginia", capital: "Richmond" },
+    { state: "Washington", capital: "Olympia" },
+    { state: "West Virginia", capital: "Charleston" },
+    { state: "Wisconsin", capital: "Madison" },
+    { state: "Wyoming", capital: "Cheyenne" }
+];
+
+const usaAbbr = {
+    "Alabama": "al", "Alaska": "ak", "Arizona": "az", "Arkansas": "ar", "California": "ca", "Colorado": "co",
+    "Connecticut": "ct", "Delaware": "de", "Florida": "fl", "Georgia": "ga", "Hawaii": "hi", "Idaho": "id",
+    "Illinois": "il", "Indiana": "in", "Iowa": "ia", "Kansas": "ks", "Kentucky": "ky", "Louisiana": "la",
+    "Maine": "me", "Maryland": "md", "Massachusetts": "ma", "Michigan": "mi", "Minnesota": "mn", "Mississippi": "ms",
+    "Missouri": "mo", "Montana": "mt", "Nebraska": "ne", "Nevada": "nv", "New Hampshire": "nh",
+    "New Jersey": "nj", "New Mexico": "nm", "New York": "ny", "North Carolina": "nc", "North Dakota": "nd",
+    "Ohio": "oh", "Oklahoma": "ok", "Oregon": "or", "Pennsylvania": "pa", "Rhode Island": "ri",
+    "South Carolina": "sc", "South Dakota": "sd", "Tennessee": "tn", "Texas": "tx", "Utah": "ut", "Vermont": "vt",
+    "Virginia": "va", "Washington": "wa", "West Virginia": "wv", "Wisconsin": "wi", "Wyoming": "wy"
+};
+
+const worldData = [
+    { state: "Asia", capital: "Afghanistan", code: "af", capitalCity: "Kabul" },
+    { state: "Europe", capital: "Albania", code: "al", capitalCity: "Tirana" },
+    { state: "Africa", capital: "Algeria", code: "dz", capitalCity: "Algiers" },
+    { state: "Europe", capital: "Andorra", code: "ad", capitalCity: "Andorra la Vella" },
+    { state: "Africa", capital: "Angola", code: "ao", capitalCity: "Luanda" },
+    { state: "Americas", capital: "Antigua and Barbuda", code: "ag", capitalCity: "St. John's" },
+    { state: "Americas", capital: "Argentina", code: "ar", capitalCity: "Buenos Aires" },
+    { state: "Asia", capital: "Armenia", code: "am", capitalCity: "Yerevan" },
+    { state: "Oceania", capital: "Australia", code: "au", capitalCity: "Canberra" },
+    { state: "Europe", capital: "Austria", code: "at", capitalCity: "Vienna" },
+    { state: "Asia", capital: "Azerbaijan", code: "az", capitalCity: "Baku" },
+    { state: "Americas", capital: "Bahamas", code: "bs", capitalCity: "Nassau" },
+    { state: "Asia", capital: "Bahrain", code: "bh", capitalCity: "Manama" },
+    { state: "Asia", capital: "Bangladesh", code: "bd", capitalCity: "Dhaka" },
+    { state: "Americas", capital: "Barbados", code: "bb", capitalCity: "Bridgetown" },
+    { state: "Europe", capital: "Belarus", code: "by", capitalCity: "Minsk" },
+    { state: "Europe", capital: "Belgium", code: "be", capitalCity: "Brussels" },
+    { state: "Americas", capital: "Belize", code: "bz", capitalCity: "Belmopan" },
+    { state: "Africa", capital: "Benin", code: "bj", capitalCity: "Porto-Novo" },
+    { state: "Asia", capital: "Bhutan", code: "bt", capitalCity: "Thimphu" },
+    { state: "Americas", capital: "Bolivia", code: "bo", capitalCity: "Sucre" },
+    { state: "Europe", capital: "Bosnia and Herzegovina", code: "ba", capitalCity: "Sarajevo" },
+    { state: "Africa", capital: "Botswana", code: "bw", capitalCity: "Gaborone" },
+    { state: "Americas", capital: "Brazil", code: "br", capitalCity: "Brasília" },
+    { state: "Asia", capital: "Brunei", code: "bn", capitalCity: "Bandar Seri Begawan" },
+    { state: "Europe", capital: "Bulgaria", code: "bg", capitalCity: "Sofia" },
+    { state: "Africa", capital: "Burkina Faso", code: "bf", capitalCity: "Ouagadougou" },
+    { state: "Africa", capital: "Burundi", code: "bi", capitalCity: "Gitega" },
+    { state: "Asia", capital: "Cambodia", code: "kh", capitalCity: "Phnom Penh" },
+    { state: "Africa", capital: "Cameroon", code: "cm", capitalCity: "Yaoundé" },
+    { state: "Americas", capital: "Canada", code: "ca", capitalCity: "Ottawa" },
+    { state: "Africa", capital: "Cape Verde", code: "cv", capitalCity: "Praia" },
+    { state: "Africa", capital: "Central African Republic", code: "cf", capitalCity: "Bangui" },
+    { state: "Africa", capital: "Chad", code: "td", capitalCity: "N'Djamena" },
+    { state: "Americas", capital: "Chile", code: "cl", capitalCity: "Santiago" },
+    { state: "Asia", capital: "China", code: "cn", capitalCity: "Beijing" },
+    { state: "Americas", capital: "Colombia", code: "co", capitalCity: "Bogotá" },
+    { state: "Africa", capital: "Comoros", code: "km", capitalCity: "Moroni" },
+    { state: "Africa", capital: "Congo", code: "cg", capitalCity: "Brazzaville" },
+    { state: "Americas", capital: "Costa Rica", code: "cr", capitalCity: "San José" },
+    { state: "Europe", capital: "Croatia", code: "hr", capitalCity: "Zagreb" },
+    { state: "Americas", capital: "Cuba", code: "cu", capitalCity: "Havana" },
+    { state: "Europe", capital: "Cyprus", code: "cy", capitalCity: "Nicosia" },
+    { state: "Europe", capital: "Czechia", code: "cz", capitalCity: "Prague" },
+    { state: "Africa", capital: "DR Congo", code: "cd", capitalCity: "Kinshasa" },
+    { state: "Europe", capital: "Denmark", code: "dk", capitalCity: "Copenhagen" },
+    { state: "Africa", capital: "Djibouti", code: "dj", capitalCity: "Djibouti" },
+    { state: "Americas", capital: "Dominica", code: "dm", capitalCity: "Roseau" },
+    { state: "Americas", capital: "Dominican Republic", code: "do", capitalCity: "Santo Domingo" },
+    { state: "Americas", capital: "Ecuador", code: "ec", capitalCity: "Quito" },
+    { state: "Africa", capital: "Egypt", code: "eg", capitalCity: "Cairo" },
+    { state: "Americas", capital: "El Salvador", code: "sv", capitalCity: "San Salvador" },
+    { state: "Africa", capital: "Equatorial Guinea", code: "gq", capitalCity: "Malabo" },
+    { state: "Africa", capital: "Eritrea", code: "er", capitalCity: "Asmara" },
+    { state: "Europe", capital: "Estonia", code: "ee", capitalCity: "Tallinn" },
+    { state: "Africa", capital: "Eswatini", code: "sz", capitalCity: "Mbabane" },
+    { state: "Africa", capital: "Ethiopia", code: "et", capitalCity: "Addis Ababa" },
+    { state: "Oceania", capital: "Fiji", code: "fj", capitalCity: "Suva" },
+    { state: "Europe", capital: "Finland", code: "fi", capitalCity: "Helsinki" },
+    { state: "Europe", capital: "France", code: "fr", capitalCity: "Paris" },
+    { state: "Africa", capital: "Gabon", code: "ga", capitalCity: "Libreville" },
+    { state: "Africa", capital: "Gambia", code: "gm", capitalCity: "Banjul" },
+    { state: "Asia", capital: "Georgia", code: "ge", capitalCity: "Tbilisi" },
+    { state: "Europe", capital: "Germany", code: "de", capitalCity: "Berlin" },
+    { state: "Africa", capital: "Ghana", code: "gh", capitalCity: "Accra" },
+    { state: "Europe", capital: "Greece", code: "gr", capitalCity: "Athens" },
+    { state: "Americas", capital: "Grenada", code: "gd", capitalCity: "St. George's" },
+    { state: "Americas", capital: "Guatemala", code: "gt", capitalCity: "Guatemala City" },
+    { state: "Africa", capital: "Guinea", code: "gn", capitalCity: "Conakry" },
+    { state: "Africa", capital: "Guinea-Bissau", code: "gw", capitalCity: "Bissau" },
+    { state: "Americas", capital: "Guyana", code: "gy", capitalCity: "Georgetown" },
+    { state: "Americas", capital: "Haiti", code: "ht", capitalCity: "Port-au-Prince" },
+    { state: "Americas", capital: "Honduras", code: "hn", capitalCity: "Tegucigalpa" },
+    { state: "Europe", capital: "Hungary", code: "hu", capitalCity: "Budapest" },
+    { state: "Europe", capital: "Iceland", code: "is", capitalCity: "Reykjavik" },
+    { state: "Asia", capital: "India", code: "in", capitalCity: "New Delhi" },
+    { state: "Asia", capital: "Indonesia", code: "id", capitalCity: "Jakarta" },
+    { state: "Asia", capital: "Iran", code: "ir", capitalCity: "Tehran" },
+    { state: "Asia", capital: "Iraq", code: "iq", capitalCity: "Baghdad" },
+    { state: "Europe", capital: "Ireland", code: "ie", capitalCity: "Dublin" },
+    { state: "Asia", capital: "Israel", code: "il", capitalCity: "Jerusalem" },
+    { state: "Europe", capital: "Italy", code: "it", capitalCity: "Rome" },
+    { state: "Africa", capital: "Ivory Coast", code: "ci", capitalCity: "Yamoussoukro" },
+    { state: "Americas", capital: "Jamaica", code: "jm", capitalCity: "Kingston" },
+    { state: "Asia", capital: "Japan", code: "jp", capitalCity: "Tokyo" },
+    { state: "Asia", capital: "Jordan", code: "jo", capitalCity: "Amman" },
+    { state: "Asia", capital: "Kazakhstan", code: "kz", capitalCity: "Astana" },
+    { state: "Africa", capital: "Kenya", code: "ke", capitalCity: "Nairobi" },
+    { state: "Oceania", capital: "Kiribati", code: "ki", capitalCity: "Tarawa" },
+    { state: "Europe", capital: "Kosovo", code: "xk", capitalCity: "Pristina" },
+    { state: "Asia", capital: "Kuwait", code: "kw", capitalCity: "Kuwait City" },
+    { state: "Asia", capital: "Kyrgyzstan", code: "kg", capitalCity: "Bishkek" },
+    { state: "Asia", capital: "Laos", code: "la", capitalCity: "Vientiane" },
+    { state: "Europe", capital: "Latvia", code: "lv", capitalCity: "Riga" },
+    { state: "Asia", capital: "Lebanon", code: "lb", capitalCity: "Beirut" },
+    { state: "Africa", capital: "Lesotho", code: "ls", capitalCity: "Maseru" },
+    { state: "Africa", capital: "Liberia", code: "lr", capitalCity: "Monrovia" },
+    { state: "Africa", capital: "Libya", code: "ly", capitalCity: "Tripoli" },
+    { state: "Europe", capital: "Liechtenstein", code: "li", capitalCity: "Vaduz" },
+    { state: "Europe", capital: "Lithuania", code: "lt", capitalCity: "Vilnius" },
+    { state: "Europe", capital: "Luxembourg", code: "lu", capitalCity: "Luxembourg" },
+    { state: "Africa", capital: "Madagascar", code: "mg", capitalCity: "Antananarivo" },
+    { state: "Africa", capital: "Malawi", code: "mw", capitalCity: "Lilongwe" },
+    { state: "Asia", capital: "Malaysia", code: "my", capitalCity: "Kuala Lumpur" },
+    { state: "Asia", capital: "Maldives", code: "mv", capitalCity: "Malé" },
+    { state: "Africa", capital: "Mali", code: "ml", capitalCity: "Bamako" },
+    { state: "Europe", capital: "Malta", code: "mt", capitalCity: "Valletta" },
+    { state: "Oceania", capital: "Marshall Islands", code: "mh", capitalCity: "Majuro" },
+    { state: "Africa", capital: "Mauritania", code: "mr", capitalCity: "Nouakchott" },
+    { state: "Africa", capital: "Mauritius", code: "mu", capitalCity: "Port Louis" },
+    { state: "Americas", capital: "Mexico", code: "mx", capitalCity: "Mexico City" },
+    { state: "Oceania", capital: "Micronesia", code: "fm", capitalCity: "Palikir" },
+    { state: "Europe", capital: "Moldova", code: "md", capitalCity: "Chișinău" },
+    { state: "Europe", capital: "Monaco", code: "mc", capitalCity: "Monaco" },
+    { state: "Asia", capital: "Mongolia", code: "mn", capitalCity: "Ulaanbaatar" },
+    { state: "Europe", capital: "Montenegro", code: "me", capitalCity: "Podgorica" },
+    { state: "Africa", capital: "Morocco", code: "ma", capitalCity: "Rabat" },
+    { state: "Africa", capital: "Mozambique", code: "mz", capitalCity: "Maputo" },
+    { state: "Asia", capital: "Myanmar", code: "mm", capitalCity: "Naypyidaw" },
+    { state: "Africa", capital: "Namibia", code: "na", capitalCity: "Windhoek" },
+    { state: "Oceania", capital: "Nauru", code: "nr", capitalCity: "Yaren" },
+    { state: "Asia", capital: "Nepal", code: "np", capitalCity: "Kathmandu" },
+    { state: "Europe", capital: "Netherlands", code: "nl", capitalCity: "Amsterdam" },
+    { state: "Oceania", capital: "New Zealand", code: "nz", capitalCity: "Wellington" },
+    { state: "Americas", capital: "Nicaragua", code: "ni", capitalCity: "Managua" },
+    { state: "Africa", capital: "Niger", code: "ne", capitalCity: "Niamey" },
+    { state: "Africa", capital: "Nigeria", code: "ng", capitalCity: "Abuja" },
+    { state: "Asia", capital: "North Korea", code: "kp", capitalCity: "Pyongyang" },
+    { state: "Europe", capital: "North Macedonia", code: "mk", capitalCity: "Skopje" },
+    { state: "Europe", capital: "Norway", code: "no", capitalCity: "Oslo" },
+    { state: "Asia", capital: "Oman", code: "om", capitalCity: "Muscat" },
+    { state: "Asia", capital: "Pakistan", code: "pk", capitalCity: "Islamabad" },
+    { state: "Oceania", capital: "Palau", code: "pw", capitalCity: "Ngerulmud" },
+    { state: "Asia", capital: "Palestine", code: "ps", capitalCity: "Ramallah" },
+    { state: "Americas", capital: "Panama", code: "pa", capitalCity: "Panama City" },
+    { state: "Oceania", capital: "Papua New Guinea", code: "pg", capitalCity: "Port Moresby" },
+    { state: "Americas", capital: "Paraguay", code: "py", capitalCity: "Asunción" },
+    { state: "Americas", capital: "Peru", code: "pe", capitalCity: "Lima" },
+    { state: "Asia", capital: "Philippines", code: "ph", capitalCity: "Manila" },
+    { state: "Europe", capital: "Poland", code: "pl", capitalCity: "Warsaw" },
+    { state: "Europe", capital: "Portugal", code: "pt", capitalCity: "Lisbon" },
+    { state: "Asia", capital: "Qatar", code: "qa", capitalCity: "Doha" },
+    { state: "Europe", capital: "Romania", code: "ro", capitalCity: "Bucharest" },
+    { state: "Europe", capital: "Russia", code: "ru", capitalCity: "Moscow" },
+    { state: "Africa", capital: "Rwanda", code: "rw", capitalCity: "Kigali" },
+    { state: "Americas", capital: "Saint Kitts and Nevis", code: "kn", capitalCity: "Basseterre" },
+    { state: "Americas", capital: "Saint Lucia", code: "lc", capitalCity: "Castries" },
+    { state: "Americas", capital: "Saint Vincent and the Grenadines", code: "vc", capitalCity: "Kingstown" },
+    { state: "Oceania", capital: "Samoa", code: "ws", capitalCity: "Apia" },
+    { state: "Europe", capital: "San Marino", code: "sm", capitalCity: "San Marino" },
+    { state: "Asia", capital: "Saudi Arabia", code: "sa", capitalCity: "Riyadh" },
+    { state: "Africa", capital: "Senegal", code: "sn", capitalCity: "Dakar" },
+    { state: "Europe", capital: "Serbia", code: "rs", capitalCity: "Belgrade" },
+    { state: "Africa", capital: "Seychelles", code: "sc", capitalCity: "Victoria" },
+    { state: "Africa", capital: "Sierra Leone", code: "sl", capitalCity: "Freetown" },
+    { state: "Asia", capital: "Singapore", code: "sg", capitalCity: "Singapore" },
+    { state: "Europe", capital: "Slovakia", code: "sk", capitalCity: "Bratislava" },
+    { state: "Europe", capital: "Slovenia", code: "si", capitalCity: "Ljubljana" },
+    { state: "Oceania", capital: "Solomon Islands", code: "sb", capitalCity: "Honiara" },
+    { state: "Africa", capital: "Somalia", code: "so", capitalCity: "Mogadishu" },
+    { state: "Africa", capital: "South Africa", code: "za", capitalCity: "Pretoria" },
+    { state: "Asia", capital: "South Korea", code: "kr", capitalCity: "Seoul" },
+    { state: "Africa", capital: "South Sudan", code: "ss", capitalCity: "Juba" },
+    { state: "Europe", capital: "Spain", code: "es", capitalCity: "Madrid" },
+    { state: "Asia", capital: "Sri Lanka", code: "lk", capitalCity: "Sri Jayawardenepura Kotte" },
+    { state: "Africa", capital: "Sudan", code: "sd", capitalCity: "Khartoum" },
+    { state: "Americas", capital: "Suriname", code: "sr", capitalCity: "Paramaribo" },
+    { state: "Europe", capital: "Sweden", code: "se", capitalCity: "Stockholm" },
+    { state: "Europe", capital: "Switzerland", code: "ch", capitalCity: "Bern" },
+    { state: "Asia", capital: "Syria", code: "sy", capitalCity: "Damascus" },
+    { state: "Africa", capital: "São Tomé and Príncipe", code: "st", capitalCity: "São Tomé" },
+    { state: "Asia", capital: "Taiwan", code: "tw", capitalCity: "Taipei" },
+    { state: "Asia", capital: "Tajikistan", code: "tj", capitalCity: "Dushanbe" },
+    { state: "Africa", capital: "Tanzania", code: "tz", capitalCity: "Dodoma" },
+    { state: "Asia", capital: "Thailand", code: "th", capitalCity: "Bangkok" },
+    { state: "Asia", capital: "Timor-Leste", code: "tl", capitalCity: "Dili" },
+    { state: "Africa", capital: "Togo", code: "tg", capitalCity: "Lomé" },
+    { state: "Oceania", capital: "Tonga", code: "to", capitalCity: "Nukuʻalofa" },
+    { state: "Americas", capital: "Trinidad and Tobago", code: "tt", capitalCity: "Port of Spain" },
+    { state: "Africa", capital: "Tunisia", code: "tn", capitalCity: "Tunis" },
+    { state: "Asia", capital: "Turkmenistan", code: "tm", capitalCity: "Ashgabat" },
+    { state: "Oceania", capital: "Tuvalu", code: "tv", capitalCity: "Funafuti" },
+    { state: "Asia", capital: "Türkiye", code: "tr", capitalCity: "Ankara" },
+    { state: "Africa", capital: "Uganda", code: "ug", capitalCity: "Kampala" },
+    { state: "Europe", capital: "Ukraine", code: "ua", capitalCity: "Kyiv" },
+    { state: "Asia", capital: "United Arab Emirates", code: "ae", capitalCity: "Abu Dhabi" },
+    { state: "Europe", capital: "United Kingdom", code: "gb", capitalCity: "London" },
+    { state: "Americas", capital: "United States", code: "us", capitalCity: "Washington, D.C." },
+    { state: "Americas", capital: "Uruguay", code: "uy", capitalCity: "Montevideo" },
+    { state: "Asia", capital: "Uzbekistan", code: "uz", capitalCity: "Tashkent" },
+    { state: "Oceania", capital: "Vanuatu", code: "vu", capitalCity: "Port Vila" },
+    { state: "Europe", capital: "Vatican City", code: "va", capitalCity: "Vatican City" },
+    { state: "Americas", capital: "Venezuela", code: "ve", capitalCity: "Caracas" },
+    { state: "Asia", capital: "Vietnam", code: "vn", capitalCity: "Hanoi" },
+    { state: "Asia", capital: "Yemen", code: "ye", capitalCity: "Sana'a" },
+    { state: "Africa", capital: "Zambia", code: "zm", capitalCity: "Lusaka" },
+    { state: "Africa", capital: "Zimbabwe", code: "zw", capitalCity: "Harare" }
+];
+
+const landmarkData = [
+    { state: "France", capital: "Eiffel Tower", lat: 48.8584, lng: 2.2945, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/b/b7/Paris_-_The_Eiffel_Tower_in_spring_-_2307.jpg" },
+    { state: "United States", capital: "Statue of Liberty", lat: 40.6892, lng: -74.0445, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/e/e0/Statue_of_Liberty_-_03.jpg" },
+    { state: "China", capital: "Great Wall of China", lat: 40.4319, lng: 116.5704, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/2/23/The_Great_Wall_of_China_at_Jinshanling-edit.jpg" },
+    { state: "India", capital: "Taj Mahal", lat: 27.1751, lng: 78.0421, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/6/65/Taj_Mahal_Sunset.jpg" },
+    { state: "Brazil", capital: "Christ the Redeemer", lat: -22.9519, lng: -43.2105, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/8/87/Cristo_Redentor_-_Rio_de_Janeiro%2C_Brasil.jpg" },
+    { state: "Italy", capital: "Colosseum", lat: 41.8902, lng: 12.4922, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/d/de/Colosseo_2020.jpg" },
+    { state: "Peru", capital: "Machu Picchu", lat: -13.1631, lng: -72.5440, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/e/eb/Machu_Picchu%2C_Peru.jpg" },
+    { state: "Egypt", capital: "Great Pyramid of Giza", lat: 29.9792, lng: 31.1342, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/a/af/All_Gizah_Pyramids.jpg" },
+    { state: "Australia", capital: "Sydney Opera House", lat: -33.8568, lng: 151.2153, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/4/40/Sydney_Opera_House_Sails.jpg" },
+    { state: "United Kingdom", capital: "Big Ben", lat: 51.5007, lng: -0.1246, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/9/97/Big_Ben_at_sunset_-_2014-10-27_17-30.jpg" },
+    { state: "Japan", capital: "Mount Fuji", lat: 35.3606, lng: 138.7274, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/6/6e/Mount_Fuji_from_Lake_Kawaguchi.jpg" },
+    { state: "United Arab Emirates", capital: "Burj Khalifa", lat: 25.1972, lng: 55.2744, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/a/a6/Burj_Khalifa_%2816260269606%29.jpg" },
+    { state: "Russia", capital: "Saint Basil's Cathedral", lat: 55.7525, lng: 37.6231, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/1/1a/Catedral_de_San_Basilio%2C_Mosc%C3%BA%2C_Rusia%2C_2016-10-03%2C_DD_05-06_HDR.jpg" },
+    { state: "United Kingdom", capital: "Stonehenge", lat: 51.1788, lng: -1.8263, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/e/ea/Stonehenge_UK.jpg" },
+    { state: "United States", capital: "White House", lat: 38.8977, lng: -77.0365, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/6/6d/White_House%2C_USA.jpg" },
+    { state: "United States", capital: "Mount Rushmore", lat: 43.8789, lng: -103.4592, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/c/c3/Mount_Rushmore_USA.jpg" },
+    { state: "China", capital: "Forbidden City", lat: 39.9163, lng: 116.3972, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/8/8a/Forbidden_City.jpg" },
+    { state: "Russia", capital: "The Kremlin", lat: 55.7521, lng: 37.6175, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/1/18/The_Moscow_Kremlin_%2819957936452%29.jpg" },
+    { state: "Panama", capital: "Panama Canal", lat: 9.0800, lng: -79.6800, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/5/5a/Panama_Canal.jpg" },
+    { state: "Chile", capital: "Moai Statues", lat: -27.1144, lng: -109.4253, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/5/5c/Easter-island-moai.jpg" },
+    { state: "United Arab Emirates", capital: "Burj Al Arab", lat: 25.1411, lng: 55.1860, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/a/a8/Burj_al_Arab_%282392511901%29.jpg" },
+    { state: "Egypt", capital: "The Great Sphinx", lat: 29.9753, lng: 31.1376, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/4/47/The_great_Sphinx_and_Pyramids_01.jpg" },
+    { state: "France", capital: "Notre-Dame Cathedral", lat: 48.8530, lng: 2.3499, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/a/a4/NotreDameDeParis.jpg" },
+    { state: "Tanzania", capital: "Mount Kilimanjaro", lat: -3.0674, lng: 37.3556, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/9/91/Mount_Kilimanjaro.jpg" },
+    { state: "Zambia/Zimbabwe", capital: "Victoria Falls", lat: -17.9244, lng: 25.8567, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/4/41/1_Victoria_Falls.jpg" },
+    { state: "Brazil/Argentina", capital: "Iguazu Falls", lat: -25.6953, lng: -54.4367, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/a/a9/Iguazu_Falls.jpg" },
+    { state: "Germany", capital: "Brandenburg Gate", lat: 52.5163, lng: 13.3777, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/5/59/Brandenburg_Gate.jpg" },
+    { state: "United States", capital: "Hollywood Sign", lat: 34.1341, lng: -118.3215, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/0/00/Hollywood_Sign.jpg" },
+    { state: "United States", capital: "Empire State Building", lat: 40.7484, lng: -73.9857, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/0/03/New_York_City_%28New_York%2C_USA%29%2C_Empire_State_Building_--_2012_--_6436.jpg" },
+    { state: "United States", capital: "Space Needle", lat: 47.6205, lng: -122.3493, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/b/b9/Seattle_Space_needle.jpg" },
+    { state: "Spain", capital: "Sagrada Familia", lat: 41.4036, lng: 2.1744, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/f/f7/La_Sagrada_Familia_Barcelona.jpg" },
+    { state: "Germany", capital: "Neuschwanstein Castle", lat: 47.5576, lng: 10.7498, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/a/ae/Castle_Neuschwanstein.jpg" },
+    { state: "Spain", capital: "Alhambra", lat: 37.1760, lng: -3.5881, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/8/89/Alhambra%2C_Spain_%28Unsplash%29.jpg" },
+    { state: "Turkey", capital: "Blue Mosque", lat: 41.0054, lng: 28.9768, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/5/54/Blue_Mosque%2C_Istanbul.jpg" },
+    { state: "Tibet", capital: "Potala Palace", lat: 29.6578, lng: 91.1170, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/3/3d/Tibet_Potala_Palace.JPG" },
+    { state: "Venezuela", capital: "Angel Falls", lat: 5.9675, lng: -62.5356, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/a/a2/Angel_Falls_Venezuela.jpg" },
+    { state: "Canada", capital: "CN Tower", lat: 43.6426, lng: -79.3871, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/9/9c/CN_Tower_-_Toronto.jpg" },
+    { state: "Australia", capital: "Uluru", lat: -25.3444, lng: 131.0369, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/d/d9/Uluru_Australia.jpg" },
+    { state: "Mexico", capital: "Chichen Itza", lat: 20.6843, lng: -88.5678, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/5/51/Chichen_Itza_3.jpg" },
+    { state: "Jordan", capital: "Petra", lat: 30.3285, lng: 35.4444, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/2/2f/The_Treasury%2C_Petra%2C_Jordan_160.jpg" },
+    { state: "Greece", capital: "Acropolis of Athens", lat: 37.9715, lng: 23.7257, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/d/da/The_Parthenon_in_Athens.jpg" },
+    { state: "Cambodia", capital: "Angkor Wat", lat: 13.4125, lng: 103.8670, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/4/41/Angkor_Wat.jpg" },
+    { state: "South Africa", capital: "Table Mountain", lat: -33.9628, lng: 18.4098, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/e/e7/Table_Mountain_Cape_Town.jpg" },
+    { state: "Canada", capital: "Niagara Falls", lat: 43.0896, lng: -79.0849, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/a/ab/Niagara_Falls_from_Skylon_Tower.jpg" },
+    { state: "Turkey", capital: "Hagia Sophia", lat: 41.0085, lng: 28.9802, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/2/22/Hagia_Sophia_Mars_2013.jpg" },
+    { state: "Japan", capital: "Tokyo Tower", lat: 35.6586, lng: 139.7454, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/6/6d/Tokyo_Tower%2C_Minato_City.jpg" },
+    { state: "United States", capital: "Golden Gate Bridge", lat: 37.8199, lng: -122.4783, imageUrl: "https://upload.wikimedia.org/wikipedia/commons/0/0c/Golden_Gate_Bridge_as_seen_from_Battery_East.jpg" }
+];
+
+const topoCache = {};
+
+const saCountries = ["Argentina", "Bolivia", "Brazil", "Chile", "Colombia", "Ecuador", "Guyana", "Paraguay", "Peru", "Suriname", "Uruguay", "Venezuela"];
+
+const datasets = {
+    usa: {
+        id: 'usa',
+        title: 'US Capitals',
+        label: 'capital',
+        hintKey: 'capital',
+        data: usaData,
+        abbr: usaAbbr,
+        topoUrl: 'https://unpkg.com/us-atlas@3.0.0/states-10m.json',
+        topoObject: 'states',
+        matchProperty: 'name',
+        getMatchValue: (picked) => picked.state,
+        isPreProjected: false,
+        showCapitalDot: true
+    },
+    world: {
+        id: 'world',
+        title: 'World Countries',
+        label: 'country',
+        hintKey: 'capital',
+        data: worldData,
+        topoUrl: 'https://unpkg.com/world-atlas@2.0.2/countries-50m.json',
+        topoObject: 'countries',
+        matchProperty: 'name',
+        getMatchValue: (picked) => picked.capital,
+        isPreProjected: false
+    },
+    europe: {
+        id: 'europe',
+        title: 'Europe Countries',
+        label: 'country',
+        hintKey: 'capital',
+        data: worldData.filter(d => d.state === "Europe"),
+        topoUrl: 'https://unpkg.com/world-atlas@2.0.2/countries-50m.json',
+        topoObject: 'countries',
+        matchProperty: 'name',
+        getMatchValue: (picked) => picked.capital,
+        isPreProjected: false
+    },
+    asia: {
+        id: 'asia',
+        title: 'Asia Countries',
+        label: 'country',
+        hintKey: 'capital',
+        data: worldData.filter(d => d.state === "Asia"),
+        topoUrl: 'https://unpkg.com/world-atlas@2.0.2/countries-50m.json',
+        topoObject: 'countries',
+        matchProperty: 'name',
+        getMatchValue: (picked) => picked.capital,
+        isPreProjected: false
+    },
+    africa: {
+        id: 'africa',
+        title: 'Africa Countries',
+        label: 'country',
+        hintKey: 'capital',
+        data: worldData.filter(d => d.state === "Africa"),
+        topoUrl: 'https://unpkg.com/world-atlas@2.0.2/countries-50m.json',
+        topoObject: 'countries',
+        matchProperty: 'name',
+        getMatchValue: (picked) => picked.capital,
+        isPreProjected: false
+    },
+    southAmerica: {
+        id: 'southAmerica',
+        title: 'South America Countries',
+        label: 'country',
+        hintKey: 'capital',
+        data: worldData.filter(d => saCountries.includes(d.capital)),
+        topoUrl: 'https://unpkg.com/world-atlas@2.0.2/countries-50m.json',
+        topoObject: 'countries',
+        matchProperty: 'name',
+        getMatchValue: (picked) => picked.capital,
+        isPreProjected: false
+    },
+    northAmerica: {
+        id: 'northAmerica',
+        title: 'North America Countries',
+        label: 'country',
+        hintKey: 'capital',
+        data: worldData.filter(d => d.state === "Americas" && !saCountries.includes(d.capital)),
+        topoUrl: 'https://unpkg.com/world-atlas@2.0.2/countries-50m.json',
+        topoObject: 'countries',
+        matchProperty: 'name',
+        getMatchValue: (picked) => picked.capital,
+        isPreProjected: false
+    },
+    oceania: {
+        id: 'oceania',
+        title: 'Oceania Countries',
+        label: 'country',
+        hintKey: 'capital',
+        data: worldData.filter(d => d.state === "Oceania"),
+        topoUrl: 'https://unpkg.com/world-atlas@2.0.2/countries-50m.json',
+        topoObject: 'countries',
+        matchProperty: 'name',
+        getMatchValue: (picked) => picked.capital,
+        isPreProjected: false
+    },
+    worldCapitals: {
+        id: 'worldCapitals',
+        title: 'World Capitals',
+        label: 'capital city',
+        hintKey: 'capitalCity',
+        answerKey: 'capitalCity',
+        data: worldData,
+        topoUrl: 'https://unpkg.com/world-atlas@2.0.2/countries-50m.json',
+        topoObject: 'countries',
+        matchProperty: 'name',
+        getMatchValue: (picked) => picked.capital,
+        isPreProjected: false,
+        showCountryLabel: true,
+        showCapitalDot: true
+    },
+    landmarks: {
+        id: 'landmarks',
+        title: 'Landmarks',
+        label: 'landmark',
+        hintKey: 'capital',
+        data: landmarkData,
+        topoUrl: 'https://unpkg.com/world-atlas@2.0.2/countries-50m.json',
+        topoObject: 'countries',
+        matchProperty: 'name',
+        getMatchValue: (picked) => picked.state, // We render the host country
+        isPreProjected: false,
+        showCapitalDot: true
+    }
+};
+
+// ---------- DOM Helper ----------
+function el(tag, attrs = {}, ...children) {
+    const element = document.createElement(tag);
+    for (const [key, value] of Object.entries(attrs)) {
+        if (key === 'style') {
+            Object.assign(element.style, value);
+        } else if (key.startsWith('on') && typeof value === 'function') {
+            element.addEventListener(key.substring(2).toLowerCase(), value);
+        } else {
+            element[key] = value;
+        }
+    }
+    children.forEach(child => {
+        if (typeof child === 'string') {
+            element.appendChild(document.createTextNode(child));
+        } else if (child) {
+            element.appendChild(child);
+        }
+    });
+    return element;
+}
+
+class Game {
+    constructor(datasetKey, forcedItem = null) {
+        this.dataset = datasets[datasetKey];
+        if (!this.dataset) throw new Error(`Dataset ${datasetKey} not found`);
+
+        this.items = this.dataset.data;
+        this.maxGuesses = 5;
+        this.guesses = [];
+        this.picked = forcedItem || this.pickWeighted();
+        this.targetState = (this.dataset.id === 'worldCapitals') ? this.picked.capital : this.picked.state;
+        // answerKey lets different datasets use different fields as the answer
+        const answerKey = this.dataset.answerKey || 'capital';
+        this.targetCapital = this.picked[answerKey];
+        this.targetHint = this.dataset.hintKey ? this.picked[this.dataset.hintKey] : this.picked.state;
+        this.startTime = Date.now(); // Start fluency stopwatch
+
+        this.initUI();
+        this.bindEvents();
+    }
+
+    initUI() {
+        const sel = document.getElementById("datasetSelect");
+        if (sel) sel.value = this.dataset.id;
+        document.getElementById("guess").placeholder = `Type a ${this.dataset.label}...`;
+        this.updateAutocomplete("");
+        this.renderMap();
+
+        document.getElementById("guesses").innerHTML = "";
+        const input = document.getElementById("guess");
+        input.value = "";
+        input.disabled = false;
+        input.placeholder = this.dataset.id === 'landmarks' ? "Type a landmark name..." : "Type a capital or state...";
+        document.querySelector(".guess-btn").disabled = false;
+        document.getElementById("giveUpBtn").disabled = false;
+        const gameEl = document.getElementById("game");
+        gameEl.classList.remove("done");
+        if (this.dataset.id === 'landmarks') {
+            gameEl.classList.add("landmarks-mode");
+        } else {
+            gameEl.classList.remove("landmarks-mode");
+        }
+
+        this.updateStateMask();
+        this.updateGuessCount();
+        this.updatePhotoPanel();
+        this.updateContextLabel();
+        this.updateFlag();
+        this.updateHeaderStats();
+    }
+
+    updateHeaderStats() {
+        const streak = localStorage.getItem('capitalStreak') || '0';
+        const played = parseInt(localStorage.getItem('gamesPlayed') || '0');
+        const won = parseInt(localStorage.getItem('gamesWon') || '0');
+        const rate = played ? ((won / played) * 100).toFixed(1) : '0.0';
+        
+        document.getElementById('streakDisplay').textContent = `🔥 ${streak}`;
+        document.getElementById('winRateDisplay').textContent = `📈 ${rate}%`;
+    }
+
+    updateContextLabel() {
+        const label = document.getElementById("contextLabel");
+        // Show state name for US Capitals (you see Idaho, guess the capital)
+        // Show country name for Landmarks and World Capitals (context clue)
+        // Hide for country modes (the country IS what you're guessing)
+        if (this.dataset.id === 'usa') {
+            label.textContent = this.picked.state;
+        } else if (this.dataset.id === 'worldCapitals') {
+            label.textContent = this.picked.capital; // Show country name for capitals mode
+        } else if (this.dataset.id === 'landmarks' || this.dataset.showCountryLabel) {
+            label.textContent = this.picked.state || this.picked.capital; // Host country or country name
+        } else {
+            label.textContent = '';
+        }
+    }
+
+    getFlagUrl() {
+        if (this.dataset.id === 'usa') {
+            // US state flag: https://flagcdn.com/w320/us-{abbr}.png
+            const abbr = usaAbbr[this.picked.state];
+            return abbr ? `https://flagcdn.com/w320/us-${abbr}.png` : null;
+        } else if (this.dataset.id === 'landmarks') {
+            // Landmark: use host country's flag
+            const country = worldData.find(c => c.capital === this.picked.state);
+            return country ? `https://flagcdn.com/w320/${country.code}.png` : null;
+        } else {
+            // Country mode: use the country's code directly
+            return this.picked.code ? `https://flagcdn.com/w320/${this.picked.code}.png` : null;
+        }
+    }
+
+    updateFlag() {
+        const img = document.getElementById('flagImg');
+        const url = this.getFlagUrl();
+        if (url) {
+            img.src = url;
+            img.alt = `Flag of ${this.picked.state || this.picked.capital}`;
+        } else {
+            img.src = '';
+            img.alt = '';
+        }
+    }
+
+    updatePhotoPanel() {
+        const panel = document.getElementById("photoPanel");
+        const img = document.getElementById("landmarkImg");
+        
+        // Clear old errors/fallbacks
+        panel.querySelectorAll(".photo-error").forEach(el => el.remove());
+
+        if (this.picked.imageUrl) {
+            panel.classList.add("active");
+            panel.classList.add("loading");
+            img.style.opacity = "0"; // Hide while loading
+            img.style.display = "block";
+            
+            // Convert to 480px thumbnail if it's a Wikimedia original URL
+            let url = this.picked.imageUrl;
+            if (url.includes('upload.wikimedia.org/wikipedia/commons/') && !url.includes('/thumb/')) {
+                const parts = url.split('/');
+                const filename = parts[parts.length - 1];
+                url = url.replace('/commons/', '/commons/thumb/') + `/480px-${filename}`;
+            }
+            
+            const originalUrl = this.picked.imageUrl;
+            let retryCount = 0;
+
+            img.onerror = () => {
+                if (img.src !== originalUrl && retryCount === 0) {
+                    retryCount++;
+                    setTimeout(() => {
+                        img.src = originalUrl;
+                    }, 500); 
+                } else {
+                    panel.classList.remove("loading");
+                    img.style.display = "none";
+                    const errorMsg = el("div", { 
+                        className: "photo-error", 
+                        style: { color: "#ef4444", fontSize: "11px", padding: "30px 10px 5px", textAlign: "center", fontWeight: "600" },
+                        textContent: "Image currently unavailable from Wikimedia" 
+                    });
+                    const retryBtn = el("button", {
+                        className: "photo-error",
+                        style: { 
+                            display: "block", margin: "0 auto 30px", padding: "5px 12px", 
+                            background: "#1e293b", color: "#fff", border: "1px solid #334155", 
+                            borderRadius: "6px", fontSize: "10px", cursor: "pointer" 
+                        },
+                        textContent: "🔄 Retry Loading",
+                        onclick: (e) => {
+                            e.stopPropagation();
+                            this.updatePhotoPanel();
+                        }
+                    });
+                    panel.appendChild(errorMsg);
+                    panel.appendChild(retryBtn);
+                }
+            };
+            img.onload = () => {
+                img.style.opacity = "1";
+                panel.classList.remove("loading");
+            };
+            img.src = url;
+        } else {
+            panel.classList.remove("active");
+            panel.classList.remove("loading");
+            img.src = "";
+            img.style.opacity = "0";
+        }
+    }
+
+    bindEvents() {
+        const input = document.getElementById("guess");
+        const btn = document.querySelector(".guess-btn");
+        const dropdown = document.getElementById("autocompleteDropdown");
+
+        const newInput = input.cloneNode(true);
+        input.parentNode.replaceChild(newInput, input);
+
+        const newBtn = btn.cloneNode(true);
+        btn.parentNode.replaceChild(newBtn, btn);
+
+        const giveUpBtn = document.getElementById("giveUpBtn");
+        const newGiveUpBtn = giveUpBtn.cloneNode(true);
+        giveUpBtn.parentNode.replaceChild(newGiveUpBtn, giveUpBtn);
+
+
+        this.activeIndex = -1;
+
+        newInput.addEventListener("keydown", e => {
+            const items = dropdown.querySelectorAll(".autocomplete-item");
+            if (e.key === "Enter") {
+                if (this.activeIndex >= 0 && items[this.activeIndex]) {
+                    this.selectAutocomplete(items[this.activeIndex].textContent);
+                    e.preventDefault();
+                } else {
+                    this.submitGuess();
+                }
+            } else if (e.key === "ArrowDown") {
+                this.activeIndex = Math.min(this.activeIndex + 1, items.length - 1);
+                this.updateActiveItem(items);
+                e.preventDefault();
+            } else if (e.key === "ArrowUp") {
+                this.activeIndex = Math.max(this.activeIndex - 1, 0);
+                this.updateActiveItem(items);
+                e.preventDefault();
+            } else if (e.key === "Escape") {
+                dropdown.classList.remove("active");
+            }
+        });
+
+        newInput.addEventListener("input", e => {
+            this.activeIndex = -1;
+            this.updateAutocomplete(e.target.value);
+        });
+
+        newInput.addEventListener("focus", () => {
+            const isOff = localStorage.getItem('geo-suggestions-off') === '1';
+            if (!isOff && newInput.value.length > 0) dropdown.classList.add("active");
+        });
+
+        newGiveUpBtn.addEventListener("click", () => this.endGame(false));
+        newBtn.addEventListener("click", () => this.submitGuess());
+
+        // Auto-focus the input field
+        setTimeout(() => newInput.focus(), 100);
+    }
+
+    forceTarget(name) {
+        let item = this.findByCapital(name) || this.findByState(name);
+        
+        if (!item) {
+            const tempNorm = this.normalizeString(name);
+            for (const dsKey of Object.keys(datasets)) {
+                if (dsKey === this.dataset.id) continue;
+                const ds = datasets[dsKey];
+                
+                // Temporary mock find against other dataset
+                const found = ds.data.find(s => 
+                    this.normalizeString(s.capital) === tempNorm || 
+                    (s.state && this.normalizeString(s.state) === tempNorm)
+                );
+                
+                if (found) {
+                    this.dataset = ds;
+                    this.items = ds.data;
+                    document.getElementById("datasetSelect").value = ds.id;
+                    item = found;
+                    console.log(`Debug: Automatically switched dataset to ${ds.id} for target ${name}`);
+                    break;
+                }
+            }
+        }
+
+        if (!item) {
+            alert(`Could not find "${name}" in any dataset!`);
+            return;
+        }
+        
+        this.picked = item;
+        this.targetState = this.picked.state;
+        const answerKey = this.dataset.answerKey || 'capital';
+        this.targetCapital = this.picked[answerKey];
+        this.targetHint = this.dataset.hintKey ? this.picked[this.dataset.hintKey] : this.picked.state;
+        
+        this.guesses = [];
+        this.initUI();
+        document.getElementById("debugInput").value = "";
+        console.log("Debug: Target forced to", name);
+    }
+
+    updateActiveItem(items) {
+        items.forEach((item, idx) => {
+            item.classList.toggle("selected", idx === this.activeIndex);
+            if (idx === this.activeIndex) item.scrollIntoView({ block: 'nearest' });
+        });
+    }
+
+    selectAutocomplete(val) {
+        const input = document.getElementById("guess");
+        input.value = val;
+        document.getElementById("autocompleteDropdown").classList.remove("active");
+        this.submitGuess();
+    }
+
+    updateAutocomplete(prefix) {
+        const dropdown = document.getElementById("autocompleteDropdown");
+        dropdown.innerHTML = "";
+        
+        // EXIT EARLY if suggestions are toggled OFF
+        if (localStorage.getItem('geo-suggestions-off') === '1') {
+            dropdown.classList.remove("active");
+            return;
+        }
+
+        const lower = this.normalizeString(prefix);
+        const answerKey = this.dataset.answerKey || 'capital';
+        
+        if (prefix === "") {
+            dropdown.classList.remove("active");
+            return;
+        }
+
+        const available = this.items.filter(s => 
+            !this.guesses.some(g => this.normalizeString(g) === this.normalizeString(s[answerKey]))
+        );
+
+        const filtered = available.filter(s => this.normalizeString(s[answerKey]).startsWith(lower));
+
+        if (filtered.length === 0) {
+            dropdown.classList.remove("active");
+            return;
+        }
+
+        dropdown.classList.add("active");
+        [...filtered].sort((a, b) => a[answerKey].localeCompare(b[answerKey])).forEach(s => {
+            const item = el("div", { className: "autocomplete-item", textContent: s[answerKey] });
+            item.addEventListener("click", () => this.selectAutocomplete(s[answerKey]));
+            dropdown.appendChild(item);
+        });
+    }
+
+    updateDatalist(prefix) {
+        // Redundant, removed
+    }
+
+    async renderMap(showNeighbors = false) {
+        const svg = d3.select("#mapCanvas");
+        svg.selectAll("*").remove();
+        
+        const width = 140;
+        const height = 140;
+        svg.attr("viewBox", `0 0 ${width} ${height}`);
+
+        const matchValue = this.dataset.getMatchValue(this.picked);
+        
+        let topo = topoCache[this.dataset.id];
+        if (!topo) {
+            try {
+                // Keep the current silhouette pulsing while loading
+                d3.select(".sil-wrapper").classed("loading", true);
+                const res = await fetch(this.dataset.topoUrl);
+                topo = await res.json();
+                topoCache[this.dataset.id] = topo;
+                d3.select(".sil-wrapper").classed("loading", false);
+            } catch (e) {
+                console.error("Failed to load map data", e);
+                d3.select(".sil-wrapper").classed("loading", false);
+                return;
+            }
+        }
+        
+        const geojson = topojson.feature(topo, topo.objects[this.dataset.topoObject]);
+        
+        let targetFeature = geojson.features.find(f => 
+            f.properties && f.properties[this.dataset.matchProperty] === matchValue
+        );
+
+        if (!targetFeature) {
+            const nameMaps = {
+                "United States": "United States of America",
+                "DR Congo": "Dem. Rep. Congo",
+                "Congo": "Congo",
+                "Dominican Republic": "Dominican Rep.",
+                "Equatorial Guinea": "Eq. Guinea",
+                "Eswatini": "eSwatini",
+                "Bosnia and Herzegovina": "Bosnia and Herz.",
+                "Central African Republic": "Central African Rep.",
+                "Saint Kitts and Nevis": "St. Kitts and Nevis",
+                "Saint Vincent and the Grenadines": "St. Vin. and Gren.",
+                "Antigua and Barbuda": "Antigua and Barb.",
+                "Cape Verde": "Cabo Verde",
+                "Czechia": "Czech Republic",
+                "Solomon Islands": "Solomon Is.",
+                "Marshall Islands": "Marshall Is.",
+                "Northern Mariana Islands": "N. Mariana Is.",
+                "Vatican City": "Vatican",
+                "Ivory Coast": "C\u00f4te d'Ivoire",
+                "South Sudan": "S. Sudan",
+                "North Macedonia": "Macedonia",
+                "S\u00e3o Tom\u00e9 and Pr\u00edncipe": "S\u00e3o Tom\u00e9 and Principe"
+            };
+
+            const targetNorm = this.normalizeString(matchValue);
+            
+            // Special handling for multi-country landmarks (e.g. "Zambia/Zimbabwe")
+            // We just pick the first country for the outline
+            const effectiveMatchValue = matchValue.includes('/') ? matchValue.split('/')[0] : matchValue;
+            const mappedName = nameMaps[effectiveMatchValue] || nameMaps[matchValue];
+            const mappedNorm = mappedName ? this.normalizeString(mappedName) : null;
+
+            targetFeature = geojson.features.find(f => {
+                if (!f.properties) return false;
+                const pName = f.properties[this.dataset.matchProperty];
+                if (!pName) return false;
+                const pNorm = this.normalizeString(pName);
+                return pNorm === targetNorm || (mappedNorm && pNorm === mappedNorm) || pName === mappedName || pName === effectiveMatchValue || pName === matchValue;
+            });
+        }
+
+        if (!targetFeature) {
+            console.warn("Could not find map feature for:", matchValue);
+            return;
+        }
+
+        // Fix for "Overseas Territories" and pre-projected distortions (e.g. Washington Islands)
+        // Find the "mainland" (largest polygon) to center the camera on
+        let mainlandFeature = targetFeature;
+        if (targetFeature.geometry && (targetFeature.geometry.type === "MultiPolygon" || targetFeature.geometry.type === "Polygon")) {
+            let maxArea = -1;
+            let largestPolygonCoords = null;
+            
+            const isCartesian = this.dataset.isPreProjected;
+            const coords = targetFeature.geometry.type === "MultiPolygon" 
+                ? targetFeature.geometry.coordinates 
+                : [targetFeature.geometry.coordinates];
+
+            coords.forEach(polyRings => {
+                // To get area, we just need the outer ring (first element of polyRings)
+                const outerRing = polyRings[0];
+                let area;
+                if (isCartesian) {
+                    area = Math.abs(d3.polygonArea(outerRing));
+                } else {
+                    const polyFeature = { type: "Feature", geometry: { type: "Polygon", coordinates: polyRings } };
+                    area = d3.geoArea(polyFeature);
+                }
+
+                if (area > maxArea) {
+                    maxArea = area;
+                    largestPolygonCoords = polyRings;
+                }
+            });
+            
+            if (largestPolygonCoords) {
+                mainlandFeature = { 
+                    type: "Feature", 
+                    properties: targetFeature.properties, 
+                    geometry: { type: "Polygon", coordinates: largestPolygonCoords } 
+                };
+            }
+        }
+
+        const isCartesian = this.dataset.isPreProjected;
+        const projection = isCartesian 
+            ? d3.geoIdentity()
+            : (this.dataset.id === 'usa' 
+                ? d3.geoAlbersUsa() 
+                : (() => {
+                    const centroid = d3.geoCentroid(mainlandFeature);
+                    return d3.geoMercator()
+                             .rotate([-centroid[0], 0])
+                             .clipAngle(90);
+                })());
+
+
+        if (showNeighbors) {
+            const padX = width * 0.20;
+            const padY = height * 0.20;
+            projection.fitExtent([[padX, padY], [width - padX, height - padY]], mainlandFeature);
+            const path = d3.geoPath().projection(projection);
+
+            const mainlandOuterRing = mainlandFeature.geometry.coordinates[0];
+            const targetCentroid = isCartesian 
+                ? d3.polygonCentroid(mainlandOuterRing)
+                : d3.geoCentroid(mainlandFeature);
+
+            const nearNeighbors = geojson.features.filter(f => {
+                if (!f.geometry) return false;
+                
+                if (isCartesian) {
+                    // For cartesian, use simple Euclidean distance between bounding box centers
+                    const bounds = d3.geoPath().bounds(f);
+                    const c = [(bounds[0][0] + bounds[1][0])/2, (bounds[0][1] + bounds[1][1])/2];
+                    const dist = Math.sqrt(Math.pow(targetCentroid[0] - c[0], 2) + Math.pow(targetCentroid[1] - c[1], 2));
+                    return dist < 300; // Roughly neighboring states in Albers USA coordinates
+                } else {
+                    const c = d3.geoCentroid(f);
+                    const dist = d3.geoDistance(targetCentroid, c);
+                    return dist < 1.5; 
+                }
+            });
+
+            svg.append("g")
+               .selectAll("path")
+               .data(nearNeighbors)
+               .join("path")
+               .attr("d", path)
+               .attr("fill", "#94a3b8")
+               .attr("stroke", "#ffffff")
+               .attr("stroke-width", 0.5)
+               .style("opacity", 0)
+               .transition()
+               .duration(800)
+               .style("opacity", 1);
+               
+            svg.append("path")
+               .datum(targetFeature)
+               .attr("d", path)
+               .attr("fill", "#0f172a")
+               .attr("stroke", "#0f172a")
+               .attr("stroke-width", 1);
+        } else {
+            projection.fitExtent([[5, 5], [width - 5, height - 5]], mainlandFeature);
+            const path = d3.geoPath().projection(projection);
+            
+            svg.append("path")
+               .datum(targetFeature)
+               .attr("d", path)
+               .attr("fill", "#0f172a");
+        }
+
+        // --- Capital/Landmark Marker Overlay ---
+        if (this.dataset.showCapitalDot) {
+            let coords = null;
+            if (this.picked.lat && this.picked.lng) {
+                coords = [this.picked.lng, this.picked.lat];
+            } else if (this.dataset.id === 'usa') {
+                const c = usaCapitalsCoords[this.picked.state];
+                if (c) coords = [c[1], c[0]];
+            } else {
+                const c = worldCapitalsCoords[this.picked.code];
+                if (c) coords = [c[1], c[0]];
+            }
+
+            if (coords) {
+                const pos = projection(coords);
+                if (pos) {
+                    svg.append("circle")
+                       .attr("cx", pos[0])
+                       .attr("cy", pos[1])
+                       .attr("class", "marker-pulse");
+                    svg.append("circle")
+                       .attr("cx", pos[0])
+                       .attr("cy", pos[1])
+                       .attr("r", 3.5)
+                       .attr("class", "marker");
+                }
+            }
+        }
+    }
+
+    maskState(st, reveal) {
+        let out = "", shown = 0;
+        const totalLetters = st.replace(/\s+/g, "").length;
+        const limit = Math.min(reveal, totalLetters);
+        for (let i = 0; i < st.length; i++) {
+            const ch = st[i];
+            if (ch === " ") out += " ";
+            else if (shown < limit) { out += ch; shown++; }
+            else out += "*";
+        }
+        return out;
+    }
+
+    updateStateMask() {
+        const reveal = this.guesses.length + 1;
+        document.getElementById("capMask").textContent = this.maskState(this.targetHint, reveal);
+    }
+
+    updateGuessCount() {
+        document.getElementById("guessCount").textContent = `${this.guesses.length}/${this.maxGuesses} guesses`;
+    }
+
+    normalizeString(s) {
+        if (!s) return "";
+        let n = s.toLowerCase()
+            .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+            .replace(/^saint\s/g, "st. ")
+            .replace(/^south\s/g, "s. ")
+            .replace(/^north\s/g, "n. ")
+            .trim();
+        
+        const aliases = {
+            "turkey": "turkiye",
+            "usa": "united states",
+            "uk": "united kingdom",
+            "uae": "united arab emirates",
+            "drc": "dr congo",
+            "czech republic": "czechia",
+            "swaziland": "eswatini",
+            "macedonia": "north macedonia",
+            "cape verde": "cabo verde",
+            "ivory coast": "cote d'ivoire",
+            "dem rep congo": "dr congo",
+            "democratic republic of the congo": "dr congo"
+        };
+        return aliases[n] || n;
+    }
+
+    findByCapital(v) {
+        const normV = this.normalizeString(v);
+        const answerKey = this.dataset.answerKey || 'capital';
+        return this.items.find(s => this.normalizeString(s[answerKey]) === normV) || null;
+    }
+
+    findByState(v) {
+        const normV = this.normalizeString(v);
+        return this.items.find(s => this.normalizeString(s.state) === normV) || null;
+    }
+
+    removeFromDatalist(val) {
+        // Now handled dynamically by updateAutocomplete
+    }
+
+    submitGuess() {
+        const input = document.getElementById("guess");
+        const raw = input.value.trim();
+        if (!raw || this.guesses.length >= this.maxGuesses) return;
+
+        let capital = null;
+        const answerKey = this.dataset.answerKey || 'capital';
+        const byCap = this.findByCapital(raw);
+        const byState = this.findByState(raw);
+        if (byCap) capital = byCap[answerKey];
+        else if (byState) capital = byState[answerKey];
+        else { input.value = ""; return; }
+
+        if (this.guesses.some(g => this.normalizeString(g) === this.normalizeString(capital))) {
+            input.value = "";
+            return;
+        }
+
+        this.guesses.push(capital);
+        input.value = "";
+        this.updateAutocomplete("");
+        this.renderGuesses();
+        this.updateStateMask();
+        this.updateGuessCount();
+
+        const won = (this.normalizeString(capital) === this.normalizeString(this.targetCapital));
+        const finalTimeMs = Date.now() - this.startTime; // Capture INSTANTLY on success
+
+        if (won) {
+            const letters = capital.length;
+            const delay = (letters - 1) * 180 + 520;
+            setTimeout(() => this.endGame(true, finalTimeMs), delay);
+        } else if (this.guesses.length >= this.maxGuesses) {
+            this.endGame(false, finalTimeMs);
+        }
+    }
+
+    renderGuesses() {
+        const container = document.getElementById("guesses");
+        container.innerHTML = "";
+        this.guesses.forEach((g, idx) => {
+            const isLast = idx === this.guesses.length - 1;
+            const row = this.renderGuessRow(g, isLast);
+            container.appendChild(row);
+        });
+    }
+
+    getColors(guess, target) {
+        const gArr = guess.split("");
+        const tArr = target.split("");
+        const colors = new Array(gArr.length).fill("gray");
+        const remaining = {};
+        for (let i = 0; i < tArr.length; i++) {
+            if (gArr[i] === tArr[i]) {
+                colors[i] = "green";
+            } else {
+                remaining[tArr[i]] = (remaining[tArr[i]] || 0) + 1;
+            }
+        }
+        for (let i = 0; i < gArr.length; i++) {
+            if (colors[i] === "green") continue;
+            const ch = gArr[i];
+            if (remaining[ch] > 0) {
+                colors[i] = "yellow";
+                remaining[ch]--;
+            }
+        }
+        return colors;
+    }
+
+    renderGuessRow(guess, animate) {
+        const gU = guess.toUpperCase();
+        const tU = this.targetCapital.toUpperCase();
+        const colors = this.getColors(gU, tU);
+        const tileElems = [];
+
+        const stateName = this.getStateForCapital(guess);
+        const labelText = stateName ? `, ${stateName}` : '';
+
+        const isCorrect = guess.toLowerCase() === this.targetCapital.toLowerCase();
+        const statusIcon = isCorrect ? '✓' : '✗';
+        const rowClass = isCorrect ? 'guess-row correct' : 'guess-row incorrect';
+
+        const row = el("div", { className: rowClass },
+            el("div", {
+                className: "status-icon",
+                textContent: statusIcon
+            }),
+            el("div", { className: "tiles" },
+                ...gU.split("").map((char, i) => {
+                    const isSpace = char === " ";
+                    const className = isSpace ? "tile space-tile" : "tile";
+                    const tile = el("div", { className, textContent: isSpace ? "" : char });
+                    tileElems.push({ tile, color: colors[i], isSpace });
+                    return tile;
+                })
+            ),
+            el("div", {
+                className: "state-label",
+                textContent: labelText
+            })
+        );
+
+        const gClean = guess.replace(/\s+/g, "");
+        const tClean = this.targetCapital.replace(/\s+/g, "");
+        let valText = "same";
+        if (gClean.length < tClean.length) valText = "↑ longer";
+        else if (gClean.length > tClean.length) valText = "↓ shorter";
+
+        row.appendChild(
+            el("div", { className: "len-hint" },
+                el("div", { className: "len-hint-title", textContent: "Letter count" }),
+                el("div", { textContent: valText })
+            )
+        );
+
+        if (animate) {
+            tileElems.forEach((obj, idx) => {
+                if (obj.isSpace) return;
+                setTimeout(() => {
+                    obj.tile.classList.add("flip");
+                    setTimeout(() => {
+                        if (obj.color === "green") obj.tile.classList.add("green");
+                        else if (obj.color === "yellow") obj.tile.classList.add("yellow");
+                    }, 150);
+                }, idx * 180);
+            });
+        } else {
+            tileElems.forEach(obj => {
+                if (obj.isSpace) return;
+                if (obj.color === "green") obj.tile.classList.add("green");
+                else if (obj.color === "yellow") obj.tile.classList.add("yellow");
+            });
+        }
+
+        return row;
+    }
+
+    getStateForCapital(capital) {
+        const answerKey = this.dataset.answerKey || 'capital';
+        const found = this.items.find(s => s[answerKey].toLowerCase() === capital.toLowerCase());
+        if (!found) return "";
+        // For world capitals mode, show the country name; for others, show the state/continent
+        if (this.dataset.showCountryLabel) return found.capital;
+        return found.state;
+    }
+
+    endGame(won, finalTimeMs) {
+        const timeMs = finalTimeMs || (Date.now() - this.startTime); // Use instant time if available
+        document.getElementById("guess").disabled = true;
+        document.querySelector(".guess-btn").disabled = true;
+        document.getElementById("giveUpBtn").disabled = true;
+        document.getElementById("game").classList.add("done");
+
+        let gamesPlayed = this.getNum("gamesPlayed") + 1;
+        this.setNum("gamesPlayed", gamesPlayed);
+        let gamesWon = this.getNum("gamesWon");
+        if (won) {
+            gamesWon++;
+            this.setNum("gamesWon", gamesWon);
+        }
+        const winPercent = gamesPlayed ? ((gamesWon / gamesPlayed) * 100).toFixed(1) : "0.0";
+
+        let streak = this.getNum("capitalStreak");
+        let best = this.getNum("capitalBestStreak");
+        if (won) {
+            streak++;
+            this.setNum("capitalStreak", streak);
+            if (streak > best) {
+                best = streak;
+                this.setNum("capitalBestStreak", best);
+            }
+            launchConfetti();
+        } else {
+            streak = 0;
+            this.setNum("capitalStreak", 0);
+        }
+        
+        this.renderMap(true); // Always reveal on end
+
+        // Track per-capital win counts
+        const capStats = this.getCapitalStats();
+        if (won) {
+            capStats[this.targetCapital] = (capStats[this.targetCapital] || 0) + 1;
+        }
+        this.saveCapitalStats(capStats);
+
+        const stStats = this.getStateStats();
+        
+        // Calculate total dataset plays for neglect bonus tracking
+        const currentDatasetPlays = this.items.reduce((sum, item) => sum + (stStats[this.getSrsKey(item)]?.plays || 0), 0);
+
+        const srsKey = this.getSrsKey(this.picked);
+        const rec = stStats[srsKey] || { plays: 0, wins: 0, totalGuesses: 0 };
+        rec.plays += 1;
+        rec.lastSeenRound = currentDatasetPlays + 1; // Mark when it was last seen
+
+        if (won) {
+            rec.wins += 1;
+            rec.totalGuesses = (rec.totalGuesses || 0) + this.guesses.length;
+            
+            // Fluency Tracking (v4): Only for first-guess wins
+            if (this.guesses.length === 1) {
+                rec.fastWins = (rec.fastWins || 0) + 1;
+                rec.fastTimeMs = (rec.fastTimeMs || 0) + timeMs;
+            }
+        } else {
+            rec.totalGuesses = (rec.totalGuesses || 0) + this.maxGuesses;
+        }
+
+        // Session Cooldown: prevent immediate recap of things you just played (win or lose)
+        if (!sessionCooldown.includes(srsKey)) {
+            sessionCooldown.push(srsKey);
+        }
+        const maxCooldown = Math.max(1, Math.floor(this.items.length * 0.2)); 
+        while (sessionCooldown.length > maxCooldown) sessionCooldown.shift();
+        stStats[srsKey] = rec;
+        this.saveStateStats(stStats);
+        this.updateHeaderStats();
+
+        // === FAST MODE: auto-advance on win ===
+        const fastMode = localStorage.getItem('geo-fastmode') === '1';
+        if (won && fastMode && !window.challengeMode) {
+            // Show brief flash overlay then advance
+            const flash = el("div", {
+                style: {
+                    position: "fixed", top: "50%", left: "50%", transform: "translate(-50%, -50%)",
+                    zIndex: "9999", background: "white", padding: "18px 24px 20px",
+                    borderRadius: "14px", boxShadow: "0 20px 50px rgba(0,0,0,.25)",
+                    textAlign: "center", minWidth: "260px",
+                    border: "2px solid #16a34a"
+                }
+            },
+                el("div", {
+                    style: { fontWeight: "600", marginBottom: "6px", fontSize: "16px", color: "#16a34a" },
+                    textContent: "✓ Correct!"
+                }),
+                el("div", {
+                    style: { marginBottom: "4px", color: "#111827", fontSize: "14px" },
+                    textContent: `Answer: ${this.targetCapital}`
+                }),
+                el("div", {
+                    style: { color: "#64748b", fontSize: "12px" },
+                    textContent: `Streak: ${streak} · ${(timeMs / 1000).toFixed(1)}s`
+                })
+            );
+            document.body.appendChild(flash);
+
+            setTimeout(() => {
+                if (document.body.contains(flash)) document.body.removeChild(flash);
+                stopConfetti();
+                window.currentGame = new Game(this.dataset.id);
+            }, 1200);
+            return;
+        }
+
+        // === CHALLENGE MODE: record result and auto-advance ===
+        if (window.challengeMode) {
+            recordChallengeResult(won, this.guesses.length, timeMs);
+            
+            // Show brief flash overlay then advance
+            const flash = el("div", {
+                style: {
+                    position: "fixed", top: "50%", left: "50%", transform: "translate(-50%, -50%)",
+                    zIndex: "9999", background: "white", padding: "18px 24px 20px",
+                    borderRadius: "14px", boxShadow: "0 20px 50px rgba(0,0,0,.25)",
+                    textAlign: "center", minWidth: "260px"
+                }
+            },
+                el("div", {
+                    style: { fontWeight: "600", marginBottom: "6px", fontSize: "16px", color: won ? "#16a34a" : "#ef4444" },
+                    textContent: won ? "✓ Correct!" : "✗ Wrong"
+                }),
+                el("div", {
+                    style: { marginBottom: "4px", color: "#111827", fontSize: "14px" },
+                    textContent: `Answer: ${this.targetCapital}`
+                }),
+                el("div", {
+                    style: { color: "#64748b", fontSize: "12px" },
+                    textContent: won ? `${(timeMs / 1000).toFixed(1)}s · ${this.guesses.length} guess${this.guesses.length > 1 ? 'es' : ''}` : ""
+                })
+            );
+            document.body.appendChild(flash);
+
+            setTimeout(() => {
+                if (document.body.contains(flash)) document.body.removeChild(flash);
+                stopConfetti();
+                advanceChallengeRound();
+            }, 1500);
+            return;
+        }
+
+        // === NORMAL MODE: show Play Again overlay ===
+        const box = el("div", {
+            style: {
+                position: "fixed", top: "50%", left: "50%", transform: "translate(-50%, -50%)",
+                zIndex: "9999", background: "white", padding: "18px 24px 20px",
+                borderRadius: "14px", boxShadow: "0 20px 50px rgba(0,0,0,.25)",
+                textAlign: "center", minWidth: "260px"
+            }
+        },
+            el("div", {
+                style: { fontWeight: "600", marginBottom: "6px", fontSize: "16px" },
+                textContent: won ? "You got it!" : "Out of guesses"
+            }),
+            el("div", {
+                style: { marginBottom: "12px", color: "#64748b", fontSize: "12px" },
+                textContent: won ? `Time: ${(timeMs / 1000).toFixed(1)}s` : ""
+            }),
+            el("div", {
+                style: { marginBottom: "6px", color: "#111827", fontSize: "14px" },
+                textContent: won ? `Answer: ${this.targetCapital}` : `Answer: ${this.targetCapital}, ${this.targetState}`
+            }),
+            el("div", { style: { marginBottom: "3px" }, textContent: `Win streak: ${streak}` }),
+            el("div", { style: { marginBottom: "3px" }, textContent: `Best streak: ${best}` }),
+            el("div", { style: { marginBottom: "10px", color: "#334155" }, textContent: `Win rate: ${winPercent}%` }),
+            el("div", { style: { display: "flex", justifyContent: "center", gap: "8px" } },
+                el("button", {
+                    textContent: "Play Again",
+                    style: {
+                        padding: "8px 16px", border: "none", borderRadius: "10px",
+                        background: "#2563eb", color: "white", cursor: "pointer", fontWeight: "600"
+                    },
+                    onclick: () => {
+                        document.body.removeChild(box);
+                        stopConfetti();
+                        window.currentGame = new Game(this.dataset.id);
+                    }
+                })
+            )
+        );
+        document.body.appendChild(box);
+    }
+
+    getNum(k) { return parseInt(localStorage.getItem(k) || "0"); }
+    setNum(k, v) { localStorage.setItem(k, String(v)); }
+
+    getCapitalStats() {
+        try { return JSON.parse(localStorage.getItem("capitalStats") || "{}"); }
+        catch { return {}; }
+    }
+    saveCapitalStats(obj) { localStorage.setItem("capitalStats", JSON.stringify(obj)); }
+
+    getStateStats() {
+        try { return JSON.parse(localStorage.getItem("stateStats") || "{}"); }
+        catch { return {}; }
+    }
+    saveStateStats(obj) { localStorage.setItem("stateStats", JSON.stringify(obj)); }
+
+    pickWeighted() {
+        const stats = this.getStateStats();
+        const currentDatasetPlays = this.items.reduce((sum, item) => sum + (stats[this.getSrsKey(item)]?.plays || 0), 0);
+        
+        // Filter out items in session cooldown (unless dataset is tiny)
+        let filteredItems = this.items;
+        if (this.items.length > 5) {
+            filteredItems = this.items.filter(item => !sessionCooldown.includes(this.getSrsKey(item)));
+            if (filteredItems.length === 0) filteredItems = this.items; // Ultimate safety fallback
+        }
+
+        const weights = filteredItems.map(item => {
+            const key = this.getSrsKey(item);
+            const rec = stats[key];
+            if (!rec || rec.plays === 0) return { item, weight: 5 };  // unseen: strong priority
+            const failures = Math.max(0, rec.plays - rec.wins);
+            const totalGuesses = rec.totalGuesses || (rec.plays * 2.5); // backward compatibility
+            const avgGuesses = totalGuesses / rec.plays;
+            
+            // Neglect Bonus: rises up to +5 per full cycle, capped at 15
+            const lastSeen = rec.lastSeenRound || currentDatasetPlays; 
+            const roundsPassed = Math.max(0, currentDatasetPlays - lastSeen);
+            const neglectBonus = Math.min(15, (roundsPassed / this.items.length) * 5);
+
+            // Speed Penalty (v4): rises based on avg recall time (only if we have fastWin data)
+            let speedPenalty = 0;
+            if (rec.fastWins > 0) {
+                const avgSec = (rec.fastTimeMs / rec.fastWins) / 1000;
+                if (avgSec < 5) speedPenalty = 0;
+                else if (avgSec < 10) speedPenalty = 2.0;
+                else if (avgSec < 20) speedPenalty = 4.5;
+                else speedPenalty = 7.0;
+            }
+
+            const weight = 1 + (failures * 3) + ((avgGuesses - 1) * 1.5) + neglectBonus + speedPenalty;
+            return { item, weight: Math.max(1, weight) };
+        });
+        const totalWeight = weights.reduce((sum, w) => sum + w.weight, 0);
+        let r = Math.random() * totalWeight;
+        let picked = weights[weights.length - 1];
+        for (const w of weights) {
+            r -= w.weight;
+            if (r <= 0) { picked = w; break; }
+        }
+
+        return picked.item;
+    }
+
+    getSrsKey(item) {
+        // For USA mode: state name is unique (e.g. "Alabama")
+        // For world/continent modes: item.state is the continent, so use item.capital (the country name)
+        if (this.dataset.id === 'usa') return item.state;
+        return item.capital;
+    }
+
+}
+
+function showConfirm(title, message, dangerText = "Confirm") {
+    return new Promise((resolve) => {
+        const backdrop = el("div", { className: "modal-backdrop" });
+        const box = el("div", { className: "modal-box" },
+            el("div", { className: "modal-title", textContent: title }),
+            el("div", { className: "modal-text", textContent: message }),
+            el("div", { className: "modal-actions" },
+                el("button", { 
+                    className: "modal-btn modal-btn-secondary", 
+                    textContent: "Cancel",
+                    onclick: () => {
+                        document.body.removeChild(backdrop);
+                        resolve(false);
+                    }
+                }),
+                el("button", { 
+                    className: "modal-btn modal-btn-danger", 
+                    textContent: dangerText,
+                    onclick: () => {
+                        document.body.removeChild(backdrop);
+                        resolve(true);
+                    }
+                })
+            )
+        );
+        backdrop.appendChild(box);
+        document.body.appendChild(backdrop);
+    });
+}
+
+let confettiRAF = null;
+
+function launchConfetti() {
+    stopConfetti(); // Clear any existing
+    const canvas = document.getElementById("confettiCanvas");
+    const ctx = canvas.getContext("2d");
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    const pieces = [];
+    for (let i = 0; i < 120; i++) {
+        pieces.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height - canvas.height,
+            r: 5 + Math.random() * 5,
+            color: `hsl(${Math.random() * 360},100%,50%)`,
+            speed: 2 + Math.random() * 3
+        });
+    }
+    function update() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        for (const p of pieces) {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            ctx.fillStyle = p.color;
+            ctx.fill();
+            p.y += p.speed;
+            if (p.y > canvas.height) p.y = -10;
+        }
+        confettiRAF = requestAnimationFrame(update);
+    }
+    update();
+}
+
+function stopConfetti() {
+    if (confettiRAF) {
+        cancelAnimationFrame(confettiRAF);
+        confettiRAF = null;
+    }
+    const canvas = document.getElementById("confettiCanvas");
+    if (canvas) {
+        const ctx = canvas.getContext("2d");
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+}
+
+function prefetchTopoData() {
+    Object.values(datasets).forEach(ds => {
+        if (ds.topoUrl && !topoCache[ds.id]) {
+            fetch(ds.topoUrl).then(res => res.json()).then(data => {
+                topoCache[ds.id] = data;
+            }).catch(err => console.error("Prefetch failed for", ds.id, err));
+        }
+    });
+}
+
+prefetchTopoData();
+
+// One-time brainwipe: clear old stateStats for fresh SRS
+if (localStorage.getItem('geo-srs-version') !== '1') {
+    localStorage.removeItem('stateStats');
+    localStorage.removeItem('capitalStats');
+    localStorage.setItem('geo-srs-version', '1');
+    console.log('SRS: Cleared old stats for fresh start');
+}
+
+const savedMode = localStorage.getItem('geo-last-mode') || 'usa';
+window.currentGame = new Game(savedMode);
+
+// Challenge URL Detection: if opened with ?c= param, start challenge
+const challengeData = parseChallengeUrl();
+if (challengeData) {
+    // Prompt for name then start
+    setTimeout(() => {
+        const savedName = localStorage.getItem('geo-challenge-name') || '';
+        const backdrop = el("div", { className: "challenge-setup" });
+        const box = el("div", { className: "challenge-setup-box" },
+            el("h2", { textContent: `⚔️ Challenge from ${challengeData.p}!` }),
+            el("div", { className: "subtitle", textContent: `${challengeData.r.length} rounds · ${datasets[challengeData.d]?.label || challengeData.d}. Beat their score!` }),
+            el("label", { textContent: "Your Name" }),
+            el("input", { id: "challengeName", type: "text", placeholder: "Enter your name...", value: savedName, maxLength: 20 }),
+            el("div", { className: "challenge-setup-actions" },
+                el("button", {
+                    className: "challenge-cancel-btn",
+                    textContent: "Cancel",
+                    onclick: () => {
+                        document.body.removeChild(backdrop);
+                        window.history.replaceState({}, '', window.location.pathname);
+                    }
+                }),
+                el("button", {
+                    className: "challenge-start-btn",
+                    textContent: "Accept Challenge ⚔️",
+                    onclick: () => {
+                        const name = document.getElementById("challengeName").value.trim() || "Player 2";
+                        localStorage.setItem('geo-challenge-name', name);
+                        document.body.removeChild(backdrop);
+                        startChallenge(challengeData.d, name, challengeData.r.length, challengeData);
+                    }
+                })
+            )
+        );
+        backdrop.appendChild(box);
+        document.body.appendChild(backdrop);
+        setTimeout(() => document.getElementById("challengeName").focus(), 100);
+    }, 500);
+}
+
+// Challenge Button Handler
+document.getElementById("challengeBtn").addEventListener("click", () => {
+    showChallengeSetup();
+});
+
+document.getElementById("datasetSelect").addEventListener("change", (e) => {
+    stopConfetti();
+    const newMode = e.target.value;
+    localStorage.setItem('geo-last-mode', newMode);
+    window.currentGame = new Game(newMode);
+});
+
+// Settings Panel Toggle Logic
+const settingsBtn = document.getElementById('settingsBtn');
+const settingsPanel = document.getElementById('settingsPanel');
+
+settingsBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const isOpen = settingsPanel.classList.toggle('open');
+    settingsBtn.classList.toggle('active', isOpen);
+});
+
+// Close settings panel when clicking outside
+document.addEventListener('click', (e) => {
+    if (!settingsPanel.contains(e.target) && !settingsBtn.contains(e.target)) {
+        settingsPanel.classList.remove('open');
+        settingsBtn.classList.remove('active');
+    }
+});
+
+// Reset Memory Button
+document.getElementById('resetMemoryBtn').addEventListener('click', async () => {
+    const confirmed = await showConfirm(
+        'Reset Memory?', 
+        'This will erase all your learning progress (win streaks, stats, and memory data). Are you sure?',
+        'Reset Everything'
+    );
+
+    if (confirmed) {
+        localStorage.removeItem('stateStats');
+        localStorage.removeItem('capitalStats');
+        localStorage.removeItem('gamesPlayed');
+        localStorage.removeItem('gamesWon');
+        localStorage.removeItem('capitalStreak');
+        localStorage.removeItem('capitalBestStreak');
+        settingsPanel.classList.remove('open');
+        settingsBtn.classList.remove('active');
+        window.currentGame = new Game(window.currentGame.dataset.id);
+    }
+});
+
+// Name Toggle Logic
+const nameToggle = document.getElementById("nameToggle");
+const gameEl = document.getElementById("game");
+
+if (localStorage.getItem('geo-hide-name') === '1') {
+    gameEl.classList.add('hide-name');
+    nameToggle.textContent = 'Name: OFF';
+    nameToggle.classList.add('off');
+}
+
+nameToggle.addEventListener("click", () => {
+    const isHidden = gameEl.classList.toggle('hide-name');
+    nameToggle.textContent = isHidden ? 'Name: OFF' : 'Name: ON';
+    nameToggle.classList.toggle('off', isHidden);
+    localStorage.setItem('geo-hide-name', isHidden ? '1' : '0');
+});
+
+// Answer Toggle Logic
+const answerToggle = document.getElementById("answerToggle");
+
+if (localStorage.getItem('geo-hide-answer') === '1') {
+    gameEl.classList.add('hide-answer');
+    answerToggle.textContent = 'Answer: OFF';
+    answerToggle.classList.add('off');
+}
+
+answerToggle.addEventListener("click", () => {
+    const isHidden = gameEl.classList.toggle('hide-answer');
+    answerToggle.textContent = isHidden ? 'Answer: OFF' : 'Answer: ON';
+    answerToggle.classList.toggle('off', isHidden);
+    localStorage.setItem('geo-hide-answer', isHidden ? '1' : '0');
+});
+
+// Flag Toggle Logic
+const flagToggle = document.getElementById("flagToggle");
+
+// Restore saved flag preference
+if (localStorage.getItem('geo-flagmode') === '1') {
+    gameEl.classList.add('flag-mode');
+    flagToggle.textContent = '🚩 Flag';
+    flagToggle.classList.add('active');
+}
+
+flagToggle.addEventListener("click", () => {
+    const isFlagMode = gameEl.classList.toggle('flag-mode');
+    flagToggle.textContent = isFlagMode ? '🚩 Flag' : '🗺️ Map';
+    flagToggle.classList.toggle('active', isFlagMode);
+    localStorage.setItem('geo-flagmode', isFlagMode ? '1' : '0');
+});
+
+// Suggestion Toggle Logic
+const suggestionToggle = document.getElementById("suggestionToggle");
+
+// Restore saved suggestion preference
+if (localStorage.getItem('geo-suggestions-off') === '1') {
+    suggestionToggle.textContent = 'Autosuggest: OFF';
+    suggestionToggle.classList.add('off');
+}
+
+// Fast Mode Toggle Logic
+const fastModeToggle = document.getElementById("fastModeToggle");
+if (localStorage.getItem('geo-fastmode') === '1') {
+    fastModeToggle.textContent = 'Fast Mode: ON';
+    fastModeToggle.classList.add('on');
+}
+
+fastModeToggle.addEventListener("click", () => {
+    const isFast = fastModeToggle.classList.toggle('on');
+    fastModeToggle.textContent = isFast ? 'Fast Mode: ON' : 'Fast Mode: OFF';
+    localStorage.setItem('geo-fastmode', isFast ? '1' : '0');
+});
+
+suggestionToggle.addEventListener("click", () => {
+    const isOff = suggestionToggle.classList.toggle('off');
+    suggestionToggle.textContent = isOff ? 'Autosuggest: OFF' : 'Autosuggest: ON';
+    localStorage.setItem('geo-suggestions-off', isOff ? '1' : '0');
+    
+    const dropdown = document.getElementById("autocompleteDropdown");
+    const input = document.getElementById("guess");
+
+    if (isOff) {
+        // CLOSE dropdown immediately
+        if (dropdown) dropdown.classList.remove("active");
+    } else {
+        // TRIGGER suggestions immediately if turned ON and there is text
+        if (input && input.value.trim().length > 0 && window.currentGame) {
+            window.currentGame.updateAutocomplete(input.value);
+        }
+    }
+});
+
+// Global Listeners (Single Instance)
+document.addEventListener("click", e => {
+    const input = document.getElementById("guess");
+    const dropdown = document.getElementById("autocompleteDropdown");
+    if (input && dropdown && !input.contains(e.target) && !dropdown.contains(e.target)) {
+        dropdown.classList.remove("active");
+    }
+});
+
+// PWA Service Worker Registration
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js')
+            .then(reg => console.log('PWA Service Worker registered:', reg.scope))
+            .catch(err => console.log('PWA Service Worker registration failed:', err));
+    });
+}
+
+// PWA Install Prompt Logic
+let deferredPrompt;
+const installBanner = document.getElementById('installBanner');
+const installBtn = document.getElementById('installBtn');
+const installText = document.getElementById('installText');
+const installDismiss = document.getElementById('installDismiss');
+
+// Hide if already installed as PWA
+if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) {
+    installBanner.classList.add('hidden');
+}
+
+// Hide if user previously dismissed
+if (localStorage.getItem('geo-install-dismissed')) {
+    installBanner.classList.add('hidden');
+}
+
+// Detect platform for smart messaging
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
+
+if (isIOS || isSafari) {
+    installText.textContent = '📲 Tap Share ↗ then "Add to Home Screen"';
+    installBtn.textContent = 'Got it';
+    installBtn.addEventListener('click', () => {
+        installBanner.classList.add('hidden');
+    });
+} else {
+    // Chrome / Edge — capture the native prompt
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        installText.textContent = '📲 Install Geo Game as an app!';
+        installBtn.textContent = 'Install';
+    });
+
+    installBtn.addEventListener('click', () => {
+        if (deferredPrompt) {
+            deferredPrompt.prompt();
+            deferredPrompt.userChoice.then((choice) => {
+                if (choice.outcome === 'accepted') {
+                    installBanner.classList.add('hidden');
+                }
+                deferredPrompt = null;
+            });
+        } else {
+            // Fallback: explain manual install
+            alert('To install: click the browser menu (⋮) and select "Install app" or "Add to Home Screen".');
+        }
+    });
+}
+
+installDismiss.addEventListener('click', () => {
+    installBanner.classList.add('hidden');
+    localStorage.setItem('geo-install-dismissed', '1');
+});
+  </script>
+</body>
+</html>
