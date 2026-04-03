@@ -1881,56 +1881,56 @@ const worldCapitalsCoords = {
 };
 
 const usaData = [
-    { state: "Alabama", capital: "Montgomery" },
-    { state: "Alaska", capital: "Juneau" },
-    { state: "Arizona", capital: "Phoenix" },
-    { state: "Arkansas", capital: "Little Rock" },
-    { state: "California", capital: "Sacramento" },
-    { state: "Colorado", capital: "Denver" },
-    { state: "Connecticut", capital: "Hartford" },
-    { state: "Delaware", capital: "Dover" },
-    { state: "Florida", capital: "Tallahassee" },
-    { state: "Georgia", capital: "Atlanta" },
-    { state: "Hawaii", capital: "Honolulu" },
-    { state: "Idaho", capital: "Boise" },
-    { state: "Illinois", capital: "Springfield" },
-    { state: "Indiana", capital: "Indianapolis" },
-    { state: "Iowa", capital: "Des Moines" },
-    { state: "Kansas", capital: "Topeka" },
-    { state: "Kentucky", capital: "Frankfort" },
-    { state: "Louisiana", capital: "Baton Rouge" },
-    { state: "Maine", capital: "Augusta" },
-    { state: "Maryland", capital: "Annapolis" },
-    { state: "Massachusetts", capital: "Boston" },
-    { state: "Michigan", capital: "Lansing" },
-    { state: "Minnesota", capital: "Saint Paul" },
-    { state: "Mississippi", capital: "Jackson" },
-    { state: "Missouri", capital: "Jefferson City" },
-    { state: "Montana", capital: "Helena" },
-    { state: "Nebraska", capital: "Lincoln" },
-    { state: "Nevada", capital: "Carson City" },
-    { state: "New Hampshire", capital: "Concord" },
-    { state: "New Jersey", capital: "Trenton" },
-    { state: "New Mexico", capital: "Santa Fe" },
-    { state: "New York", capital: "Albany" },
-    { state: "North Carolina", capital: "Raleigh" },
-    { state: "North Dakota", capital: "Bismarck" },
-    { state: "Ohio", capital: "Columbus" },
-    { state: "Oklahoma", capital: "Oklahoma City" },
-    { state: "Oregon", capital: "Salem" },
-    { state: "Pennsylvania", capital: "Harrisburg" },
-    { state: "Rhode Island", capital: "Providence" },
-    { state: "South Carolina", capital: "Columbia" },
-    { state: "South Dakota", capital: "Pierre" },
-    { state: "Tennessee", capital: "Nashville" },
-    { state: "Texas", capital: "Austin" },
-    { state: "Utah", capital: "Salt Lake City" },
-    { state: "Vermont", capital: "Montpelier" },
-    { state: "Virginia", capital: "Richmond" },
-    { state: "Washington", capital: "Olympia" },
-    { state: "West Virginia", capital: "Charleston" },
-    { state: "Wisconsin", capital: "Madison" },
-    { state: "Wyoming", capital: "Cheyenne" }
+    { state: "Alabama", capital: "Montgomery", region: "South" },
+    { state: "Alaska", capital: "Juneau", region: "West" },
+    { state: "Arizona", capital: "Phoenix", region: "West" },
+    { state: "Arkansas", capital: "Little Rock", region: "South" },
+    { state: "California", capital: "Sacramento", region: "West" },
+    { state: "Colorado", capital: "Denver", region: "West" },
+    { state: "Connecticut", capital: "Hartford", region: "Northeast" },
+    { state: "Delaware", capital: "Dover", region: "South" },
+    { state: "Florida", capital: "Tallahassee", region: "South" },
+    { state: "Georgia", capital: "Atlanta", region: "South" },
+    { state: "Hawaii", capital: "Honolulu", region: "West" },
+    { state: "Idaho", capital: "Boise", region: "West" },
+    { state: "Illinois", capital: "Springfield", region: "Midwest" },
+    { state: "Indiana", capital: "Indianapolis", region: "Midwest" },
+    { state: "Iowa", capital: "Des Moines", region: "Midwest" },
+    { state: "Kansas", capital: "Topeka", region: "Midwest" },
+    { state: "Kentucky", capital: "Frankfort", region: "South" },
+    { state: "Louisiana", capital: "Baton Rouge", region: "South" },
+    { state: "Maine", capital: "Augusta", region: "Northeast" },
+    { state: "Maryland", capital: "Annapolis", region: "South" },
+    { state: "Massachusetts", capital: "Boston", region: "Northeast" },
+    { state: "Michigan", capital: "Lansing", region: "Midwest" },
+    { state: "Minnesota", capital: "Saint Paul", region: "Midwest" },
+    { state: "Mississippi", capital: "Jackson", region: "South" },
+    { state: "Missouri", capital: "Jefferson City", region: "Midwest" },
+    { state: "Montana", capital: "Helena", region: "West" },
+    { state: "Nebraska", capital: "Lincoln", region: "Midwest" },
+    { state: "Nevada", capital: "Carson City", region: "West" },
+    { state: "New Hampshire", capital: "Concord", region: "Northeast" },
+    { state: "New Jersey", capital: "Trenton", region: "Northeast" },
+    { state: "New Mexico", capital: "Santa Fe", region: "West" },
+    { state: "New York", capital: "Albany", region: "Northeast" },
+    { state: "North Carolina", capital: "Raleigh", region: "South" },
+    { state: "North Dakota", capital: "Bismarck", region: "Midwest" },
+    { state: "Ohio", capital: "Columbus", region: "Midwest" },
+    { state: "Oklahoma", capital: "Oklahoma City", region: "South" },
+    { state: "Oregon", capital: "Salem", region: "West" },
+    { state: "Pennsylvania", capital: "Harrisburg", region: "Northeast" },
+    { state: "Rhode Island", capital: "Providence", region: "Northeast" },
+    { state: "South Carolina", capital: "Columbia", region: "South" },
+    { state: "South Dakota", capital: "Pierre", region: "Midwest" },
+    { state: "Tennessee", capital: "Nashville", region: "South" },
+    { state: "Texas", capital: "Austin", region: "South" },
+    { state: "Utah", capital: "Salt Lake City", region: "West" },
+    { state: "Vermont", capital: "Montpelier", region: "Northeast" },
+    { state: "Virginia", capital: "Richmond", region: "South" },
+    { state: "Washington", capital: "Olympia", region: "West" },
+    { state: "West Virginia", capital: "Charleston", region: "South" },
+    { state: "Wisconsin", capital: "Madison", region: "Midwest" },
+    { state: "Wyoming", capital: "Cheyenne", region: "West" }
 ];
 
 const usaAbbr = {
@@ -2412,17 +2412,36 @@ class Game {
 
     updateContextLabel() {
         const label = document.getElementById("contextLabel");
-        // Show state name for US Capitals (you see Idaho, guess the capital)
-        // Show country name for Landmarks and World Capitals (context clue)
-        // Hide for country modes (the country IS what you're guessing)
+        const hintActive = localStorage.getItem('geo-region-hint') === '1';
+
         if (this.dataset.id === 'usa') {
-            label.textContent = this.picked.state;
+            label.textContent = hintActive && this.picked.region 
+                ? `${this.picked.state} (${this.picked.region})` 
+                : this.picked.state;
         } else if (this.dataset.id === 'worldCapitals') {
-            label.textContent = this.picked.capital; // Show country name for capitals mode
-        } else if (this.dataset.id === 'landmarks' || this.dataset.showCountryLabel) {
-            label.textContent = this.picked.state || this.picked.capital; // Host country or country name
+            label.textContent = hintActive && this.picked.state 
+                ? `${this.picked.capital} (${this.picked.state})` 
+                : this.picked.capital;
+        } else if (this.dataset.id === 'landmarks') {
+            const countryData = worldData.find(c => c.capital === this.picked.state);
+            const continent = countryData ? countryData.state : "";
+            label.textContent = hintActive && continent 
+                ? `${this.picked.state} (${continent})` 
+                : this.picked.state;
+        } else if (this.dataset.showCountryLabel) {
+            label.textContent = hintActive && this.picked.state 
+                ? `${this.picked.state || this.picked.capital} (${this.picked.state})` 
+                : (this.picked.state || this.picked.capital);
         } else {
-            label.textContent = '';
+            label.textContent = hintActive && this.picked.state 
+                ? `Region: ${this.picked.state}` 
+                : '';
+        }
+
+        if (label.textContent.trim() !== '') {
+            label.style.display = 'block';
+        } else {
+            label.style.display = 'none';
         }
     }
 
